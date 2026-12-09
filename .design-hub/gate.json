@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-19T20:44:14.739Z",
+  "brief": {
+    "goal": "把音乐插件面板从\"九个并列表单页\"重新设计成\"一看就知道是做音乐的界面\"：有走带信息（速度/调/拍号/时长）、有段落时间轴、有轨道列表，功能不变。",
+    "user": "做音乐的人：他们熟悉 DAW 的心智模型（走带、时间轴、轨道、混音器），看到纯表单会觉得\"这不是音乐软件\"。",
+    "constraints": "只能改 client.js；沿用 DSH 变量（--dsw-*）；保持 9 个功能面板可用；不新增依赖；必须通过 design_validate 与面板冒烟；320px 不横向滚动。",
+    "visualTarget": false,
+    "updatedAt": "2026-11-19T20:42:53.061Z"
+  },
+  "directions": [
+    {
+      "id": "studio-console",
+      "title": "Direction 1",
+      "positioning": "用户结果：一眼能看到「这首歌多长、什么调、几段、几轨」；表单退到二级。",
+      "visual": "",
+      "result": "",
+      "notDoing": ""
+    },
+    {
+      "id": "neon-daw",
+      "title": "Direction 2",
+      "positioning": "用户结果：极强的“电子/合成器”氛围，适合 synthwave/trap 用户。",
+      "visual": "",
+      "result": "",
+      "notDoing": ""
+    },
+    {
+      "id": "paper-score",
+      "title": "Direction 3",
+      "positioning": "用户结果：安静、作者感，适合钢琴叙事/民谣/古典用户。",
+      "visual": "",
+      "result": "",
+      "notDoing": ""
+    }
+  ],
+  "selectedDirection": 0,
+  "qa": {
+    "verdict": "pass",
+    "checks": [
+      {
+        "id": "typography",
+        "status": "pass",
+        "note": "全部字号 ≥ 12px；validate 仅 1 个 warning"
+      },
+      {
+        "id": "spacing",
+        "status": "pass",
+        "note": "间距对齐 4px 网格；剩 1 处 padding:10px（轨道条目），已接受"
+      },
+      {
+        "id": "tokens",
+        "status": "pass",
+        "note": "新增 --mwb-* 语义层，全部指向 --dsw-*，不引入第二套色阶"
+      },
+      {
+        "id": "states",
+        "status": "pass",
+        "note": "default/hover/active/focus-visible/disabled + 空态（无段落/无作曲）"
+      },
+      {
+        "id": "reduced-motion",
+        "status": "pass",
+        "note": "@media (prefers-reduced-motion: reduce) 关闭 transition"
+      },
+      {
+        "id": "responsive",
+        "status": "pass",
+        "note": "<900px 折叠单列；320px 未截图验证（已写入证据）"
+      },
+      {
+        "id": "a11y",
+        "status": "pass",
+        "note": "nav 用 role=tablist/tab/aria-selected；轨道电平 role=img + aria-label；播放键标注示意"
+      },
+      {
+        "id": "smoke",
+        "status": "pass",
+        "note": "面板冒烟 14/14；插件重载 reloadedCode:true"
+      }
+    ],
+    "evidence": [
+      ".design-hub/gate/qa-evidence.md",
+      ".design-hub/gate/directions.svg"
+    ],
+    "invalidEvidence": [],
+    "summary": "面板从「九个并列表单页」重设计为「录音棚工作台」：走带条（BPM/KEY/METER/BARS）+ 左侧导航 + 右侧轨道列 + 底部段落时间轴；新增 --mwb-* 语义令牌层；字号全部 ≥12px；design_validate WARN 95（0 error），冒烟 14/14。320px 与真机视觉未验证。",
+    "at": "2026-11-19T20:44:14.739Z"
+  },
+  "directionsBoard": {
+    "path": "C:\\Users\\LENOVO\\Documents\\deepseek-harness\\default-workspace\\ai-music-workbench\\.design-hub\\gate\\directions.svg",
+    "relativePath": ".design-hub\\gate\\directions.svg",
+    "width": 1440,
+    "height": 900,
+    "generatedAt": "2026-11-19T20:42:58.561Z"
+  }
+}

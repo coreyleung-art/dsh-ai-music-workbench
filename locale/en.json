@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "AI music workbench",
+    "description": "One brief in, a whole deliverable production chain out: a song blueprint; a rhythm layer with nine meters and twelve groove templates (real 6/8 and 7/8 bar lengths, swing quantisation, syncopation scoring); ten musical dialects and eighteen scales over a theory core (letter-correct spelling, tertian chords, roman numerals and function, key identification, transposition); composition with dialect-constrained melody, motivic development, voice-leading checks, bass, drums and ornaments, written as a five-track composition.mid; lyric craft (rhymes, syllable-budget rewrites, hook drafts, weak-ending checks); voice profiling from real pitch and spectral measurements; engine-specific prompts; loudness measurement; a release gate; and delivery output with per-instrument MIDI stems, a REAPER project and a five-bus mix plan. Open Music in the sidebar (eight tabs) or call the music_studio tool. Nothing is generated, uploaded, separated or mastered here: numbers come from local computation or explicit ffmpeg measurement, so a human and a DAW must confirm.",
+    "detail": "docs/DETAIL.en.md"
+  }
+}

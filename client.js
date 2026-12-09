@@ -1,0 +1,1555 @@
+window.__ModuleLoader__.load({
+  id: 'dsh-ai-music-workbench',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+    const { useState, useEffect, useCallback } = React
+
+    const PANEL_ID = 'ai-music-workbench'
+
+    const CSS_TEXT = [
+  ':root{--mwb-accent:var(--dsw-alias-brand-primary,#e0a44a);--mwb-ink:var(--dsw-alias-label-primary,#f2efe9);--mwb-ink-2:var(--dsw-alias-label-secondary,#a8a49c);--mwb-line:var(--dsw-alias-border-l1,#2e2b27);--mwb-panel:var(--dsw-alias-bg-layer-1,#171614);--mwb-panel-2:var(--dsw-alias-bg-layer-2,#1e1c19);--mwb-radius:10px;--mwb-gap:12px}',
+  '.mwb-root{display:grid;grid-template-columns:auto minmax(0,1fr) 200px;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--mwb-gap);padding:16px 16px 20px;background:var(--mwb-panel);color:var(--mwb-ink);min-height:100%;max-width:1440px;margin:0 auto;box-sizing:border-box}',
+  '.mwb-transport{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:linear-gradient(180deg,var(--mwb-panel-2),var(--mwb-panel))}',
+  '.mwb-transport-name{font-size:13px;font-weight:600;letter-spacing:.01em}',
+  '.mwb-transport-sub{font-size:12px;color:var(--mwb-ink-2)}',
+  '.mwb-readout{display:flex;flex-direction:column;gap:2px;min-width:56px}',
+  '.mwb-readout-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mwb-ink-2)}',
+  '.mwb-readout-value{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mwb-ink)}',
+  '.mwb-play{width:36px;height:36px;border-radius:50%;border:1px solid var(--mwb-line);background:var(--mwb-panel-2);color:var(--mwb-accent);font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}',
+  '.mwb-play:hover{border-color:var(--mwb-accent)}',
+  '.mwb-play:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:2px}',
+  '.mwb-nav{grid-row:2;display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2);align-self:start}',
+  '.mwb-navitem{appearance:none;border:0;background:transparent;color:var(--mwb-ink-2);font:inherit;font-size:12px;text-align:left;padding:8px 12px;border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:36px;white-space:nowrap}',
+  '.mwb-navitem:hover{background:var(--mwb-panel);color:var(--mwb-ink)}',
+  '.mwb-navitem[aria-selected=\"true\"]{background:var(--mwb-panel);color:var(--mwb-ink);box-shadow:inset 2px 0 0 var(--mwb-accent)}',
+  '.mwb-navitem:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:-2px}',
+  '.mwb-navdot{width:6px;height:6px;border-radius:50%;background:var(--mwb-ink-2);flex:0 0 auto}',
+  '.mwb-navitem[aria-selected=\"true\"] .mwb-navdot{background:var(--mwb-accent)}',
+  '.mwb-main{grid-row:2;min-width:0;display:flex;flex-direction:column;gap:12px;overflow:auto;padding-right:4px}',
+  '.mwb-rail{grid-row:2;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2);align-self:start}',
+  '.mwb-rail-title{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mwb-ink-2)}',
+  '.mwb-track{display:flex;flex-direction:column;gap:4px}',
+  '.mwb-track-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--mwb-ink)}',
+  '.mwb-track-patch{font-size:12px;color:var(--mwb-ink-2);font-variant-numeric:tabular-nums}',
+  '.mwb-meter{height:4px;border-radius:2px;background:var(--mwb-panel);overflow:hidden}',
+  '.mwb-meter-fill{height:100%;background:var(--mwb-accent);opacity:.75;border-radius:2px}',
+  '.mwb-timeline{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;padding:12px 12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2)}',
+  '.mwb-seg{flex:1 1 64px;min-width:48px;border-radius:6px;padding:8px 8px;background:var(--mwb-panel);border:1px solid var(--mwb-line);display:flex;flex-direction:column;gap:2px}',
+  '.mwb-seg-label{font-size:12px;color:var(--mwb-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+  '.mwb-seg-bars{font-size:12px;color:var(--mwb-ink-2);font-variant-numeric:tabular-nums}',
+  '.mwb-seg-energy{border-top:2px solid var(--mwb-accent)}',
+  '.mwb-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px}',
+  '.mwb-title{font-size:15px;font-weight:600;letter-spacing:.01em}',
+  '.mwb-sub{font-size:12px;line-height:1.6;color:var(--mwb-ink-2)}',
+  '.mwb-card{border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2);padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}',
+  '.mwb-cardtitle{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:none;color:var(--mwb-ink)}',
+  '.mwb-note{font-size:12px;line-height:1.6;color:var(--mwb-ink-2)}',
+  '.mwb-note.is-error{color:#f2a3a3}',
+  '.mwb-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
+  '.mwb-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mwb-ink-2);min-width:0}',
+  '.mwb-input,.mwb-textarea,.mwb-select{border:1px solid var(--mwb-line);border-radius:8px;background:var(--mwb-panel);color:var(--mwb-ink);font:inherit;font-size:12px;padding:8px 12px;min-width:0;width:100%;box-sizing:border-box}',
+  '.mwb-input:focus-visible,.mwb-textarea:focus-visible,.mwb-select:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:1px}',
+  '.mwb-btn{border:1px solid var(--mwb-line);border-radius:8px;background:var(--mwb-panel);color:var(--mwb-ink);font:inherit;font-size:12px;padding:8px 12px;min-height:36px;cursor:pointer;white-space:nowrap}',
+  '.mwb-btn:hover:not(:disabled){border-color:var(--mwb-accent)}',
+  '.mwb-btn:active:not(:disabled){transform:translateY(1px)}',
+  '.mwb-btn:disabled{opacity:.45;cursor:not-allowed}',
+  '.mwb-btn:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:1px}',
+  '.mwb-btn.is-small{padding:4px 8px;font-size:12px;min-height:32px}',
+  '.mwb-btn.is-primary{background:var(--mwb-accent);border-color:var(--mwb-accent);color:#1a1714;font-weight:600}',
+  '.mwb-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;border:1px solid var(--mwb-line);font-size:12px;color:var(--mwb-ink-2)}',
+  '.mwb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}',
+  '.mwb-kv{display:flex;justify-content:space-between;gap:12px;font-size:12px}',
+  '.mwb-empty{padding:20px;text-align:center;font-size:12px;line-height:1.7;color:var(--mwb-ink-2)}',
+  '.mwb-findings{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}',
+  '.mwb-finding{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.5}',
+  '.mwb-table{width:100%;border-collapse:collapse;font-size:12px}',
+  '.mwb-table th,.mwb-table td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--mwb-line)}',
+  '.mwb-score{display:flex;align-items:baseline;gap:8px}',
+  '.mwb-score-value{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1}',
+  '.mwb-svg{max-width:100%;height:auto;background:#fff;border-radius:8px;margin-top:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}',
+  '.mwb-tabs{display:none}',
+  '@media (max-width: 900px){.mwb-root{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}.mwb-nav{grid-row:2;flex-direction:row;flex-wrap:wrap}.mwb-rail{grid-row:2;flex-direction:row;flex-wrap:wrap}.mwb-main{grid-row:3}}',
+  '@media (prefers-reduced-motion: reduce){.mwb-root *{transition:none!important;animation:none!important}}',].join('')
+
+    const div = (cls, props, kids) => h('div', Object.assign({ className: cls }, props), kids)
+  // Score preview: an <img> fed by an inline SVG data URI (the iframe cannot read local files).
+  const scoreImage = (report) => {
+    if (report === null || report === undefined || report.dataUri === undefined) return null
+    return h('img', { className: 'mwb-svg', src: report.dataUri, alt: '乐谱预览' })
+  }
+    const span = (cls, props, kids) => h('span', Object.assign({ className: cls }, props), kids)
+
+    function button(label, onClick, options) {
+      const opts = options || {}
+      const className = 'mwb-btn' + (opts.primary ? ' is-primary' : '') + (opts.small ? ' is-small' : '') + (opts.ghost ? ' is-ghost' : '')
+      return h('button', { key: opts.key || label, type: 'button', className, onClick, disabled: opts.disabled === true, title: opts.title || undefined }, label)
+    }
+
+    function field(labelText, control, hintText) {
+      return h('label', { className: 'mwb-field', key: labelText + ':' + String(hintText || '') }, [
+        h('span', { key: 'l' }, labelText),
+        h(React.Fragment, { key: 'c' }, control),
+        hintText ? h('span', { key: 'h', className: 'mwb-note' }, hintText) : null,
+      ])
+    }
+
+    function inputBox(value, onChange, placeholder, options) {
+      const opts = options || {}
+      return h('input', {
+        key: opts.key,
+        className: 'mwb-input',
+        value: value === undefined || value === null ? '' : String(value),
+        placeholder: placeholder || '',
+        type: opts.type || 'text',
+        inputMode: opts.inputMode || undefined,
+        onChange: (event) => onChange(event.target.value),
+      })
+    }
+
+    function areaBox(value, onChange, placeholder, rows) {
+      return h('textarea', {
+        className: 'mwb-textarea',
+        value: value === undefined || value === null ? '' : String(value),
+        placeholder: placeholder || '',
+        rows: rows || 3,
+        spellCheck: false,
+        onChange: (event) => onChange(event.target.value),
+      })
+    }
+
+    function selectBox(value, onChange, options) {
+      return h('select', { className: 'mwb-select', value: value === undefined || value === null ? '' : String(value), onChange: (event) => onChange(event.target.value) },
+        options.map((entry) => h('option', { key: entry.value, value: entry.value }, entry.label)))
+    }
+
+    function check(value, onChange, text, key) {
+      return h('label', { className: 'mwb-check', key: key || text }, [
+        h('input', { key: 'i', type: 'checkbox', checked: value === true, onChange: (event) => onChange(event.target.checked) }),
+        h('span', { key: 't' }, text),
+      ])
+    }
+
+    function budget(value, limit, labelText, key) {
+      const used = Number(value) || 0
+      const cap = typeof limit === 'number' ? limit : null
+      const ratio = cap === null ? 0 : Math.min(1, used / Math.max(1, cap))
+      const over = cap !== null && used > cap
+      return h('div', { className: 'mwb-budget', key }, [
+        h('div', { key: 'head', className: 'mwb-budget-meta' }, [
+          h('span', { key: 'l' }, labelText),
+          h('span', { key: 'v' }, String(used) + (cap === null ? ' 字符（该引擎未公布上限）' : ' / ' + String(cap))),
+        ]),
+        h('div', { key: 'track', className: 'mwb-budget-track' }, [
+          h('div', { key: 'fill', className: 'mwb-budget-fill' + (over ? ' is-over' : ''), style: { width: (cap === null ? (used > 0 ? 12 : 0) : ratio * 100) + '%' } }),
+        ]),
+      ])
+    }
+
+    function severityBadge(severity) {
+      const map = { block: ['is-block', '阻塞'], warning: ['is-warn', '警告'], info: ['', '提示'] }
+      const entry = map[severity] || ['', String(severity || '')]
+      return span('mwb-badge ' + entry[0], { key: severity + entry[1] }, entry[1])
+    }
+
+    function findingsList(items, key) {
+      if (!Array.isArray(items) || items.length === 0) return null
+      return h('ul', { className: 'mwb-findings', key }, items.map((entry, index) => h('li', { key: (entry.ruleId || 'f') + ':' + String(index), className: 'mwb-finding ' + (entry.severity === 'block' ? 'is-block' : entry.severity === 'warning' ? 'is-warning' : '') }, [
+        severityBadge(entry.severity),
+        h('span', { key: 't' }, [h('code', { key: 'c' }, String(entry.ruleId || '') + ' '), String(entry.message || (entry.where ? entry.where + '：期望 ' + entry.expected + '，实际 ' + entry.actual + '。' + (entry.fix || '') : ''))]),
+      ])))
+    }
+
+    function EnergyCurve(props) {
+      const curve = Array.isArray(props.curve) ? props.curve : []
+      if (curve.length === 0) return null
+      const width = 620
+      const height = 92
+      const pad = 4
+      const inner = height - pad * 2
+      const bars = curve.map((point, index) => {
+        const x = pad + point.x * (width - pad * 2)
+        const w = Math.max(2, point.width * (width - pad * 2) - 1.5)
+        const barHeight = Math.max(2, (point.energy / 100) * inner)
+        return h('rect', {
+          key: String(index),
+          x,
+          y: height - pad - barHeight,
+          width: w,
+          height: barHeight,
+          rx: 2,
+          className: 'mwb-curve-bar' + (point.energy >= 85 ? ' is-peak' : ''),
+        }, h('title', { key: 't' }, point.label + ' · 能量 ' + String(point.energy)))
+      })
+      return h('svg', { className: 'mwb-curve', viewBox: '0 0 ' + width + ' ' + height, preserveAspectRatio: 'none', role: 'img', 'aria-label': '各段能量曲线，共 ' + String(curve.length) + ' 段' }, bars)
+    }
+
+    function PianoRoll(props) {
+      const sections = Array.isArray(props.sections) ? props.sections : []
+      const blocks = []
+      let cursor = 0
+      const total = sections.reduce((sum, section) => sum + (Number(section.ticks) || 0), 0)
+      const notes = []
+      for (const section of sections) {
+        blocks.push({ key: section.id, start: cursor, end: cursor + (Number(section.ticks) || 0) })
+        for (const note of section.melody || []) notes.push(note)
+        cursor += Number(section.ticks) || 0
+      }
+      if (notes.length === 0 || total === 0) {
+        return h('div', { className: 'mwb-empty', key: 'roll' }, '这个结构还没有旋律：先写歌词，或在演唱段落保留歌词再生成作曲。')
+      }
+      const low = Math.min.apply(null, notes.map((note) => note.midi)) - 1
+      const high = Math.max.apply(null, notes.map((note) => note.midi)) + 1
+      const width = 620
+      const height = 124
+      const rows = Math.max(1, high - low + 1)
+      const rowHeight = height / rows
+      const rules = blocks.slice(1).map((block) => h('line', { key: 'r-' + block.key, className: 'mwb-roll-rule', x1: (block.start / total) * width, x2: (block.start / total) * width, y1: 0, y2: height }))
+      const bars = notes.map((note, index) => h('rect', {
+        key: 'n' + String(index),
+        className: 'mwb-roll-note',
+        x: (note.tick / total) * width,
+        y: (high - note.midi) * rowHeight,
+        width: Math.max(2, (note.dur / total) * width - 1),
+        height: Math.max(2, rowHeight - 1),
+        rx: 1.5,
+      }, h('title', { key: 't' }, (note.syllable ? note.syllable + ' · ' : '') + 'MIDI ' + String(note.midi))))
+      return h('svg', { key: 'roll', className: 'mwb-roll', viewBox: '0 0 ' + width + ' ' + height, preserveAspectRatio: 'none', role: 'img', 'aria-label': '旋律钢琴卷帘，共 ' + String(notes.length) + ' 个音' }, rules.concat(bars))
+    }
+
+    function api(op, payload) {
+      return fetch('/music-hub/api', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(Object.assign({ op }, payload || {})),
+      }).then((response) => response.json().catch(() => ({ ok: false, error: 'HTTP ' + String(response.status) })))
+        .catch((error) => ({ ok: false, error: '请求失败：' + String(error && error.message ? error.message : error) }))
+    }
+
+    function loadCatalog() {
+      return fetch('/music-hub/catalog', { headers: { accept: 'application/json' } })
+        .then((response) => response.json())
+        .catch(() => null)
+    }
+
+    function copyText(text, setState) {
+      const value = String(text || '')
+      if (value === '') return
+      try {
+        navigator.clipboard.writeText(value).then(
+          () => setState('已复制'),
+          () => setState('复制失败，请手动选择'),
+        )
+      } catch {
+        setState('复制失败，请手动选择')
+      }
+      window.setTimeout(() => setState(''), 1600)
+    }
+
+    function Panel() {
+      const [catalog, setCatalog] = useState(null)
+      const [catalogError, setCatalogError] = useState('')
+      const [projectDir, setProjectDir] = useState('')
+      const [projects, setProjects] = useState([])
+      const [current, setCurrent] = useState(null)
+      const [tab, setTab] = useState('plan')
+      const [busy, setBusy] = useState('')
+      const [error, setError] = useState('')
+      const [notice, setNotice] = useState('')
+
+      const [title, setTitle] = useState('Neon Mile')
+      const [artist, setArtist] = useState('')
+      const [brief, setBrief] = useState('夜路驾车，霓虹与雨，克制的怀旧')
+      const [genreId, setGenreId] = useState('synthwave')
+      const [bpm, setBpm] = useState('')
+      const [keyName, setKeyName] = useState('')
+      const [durationSec, setDurationSec] = useState('')
+      const [language, setLanguage] = useState('en')
+      const [mood, setMood] = useState('')
+      const [vocal, setVocal] = useState('')
+      const [avoid, setAvoid] = useState('')
+
+      const [engine, setEngine] = useState('suno-v5.5')
+      const [cues, setCues] = useState(false)
+      const [prompts, setPrompts] = useState(null)
+      const [copyState, setCopyState] = useState('')
+
+      const [lyrics, setLyrics] = useState('')
+      const [qc, setQc] = useState(null)
+
+      const [audioPath, setAudioPath] = useState('')
+      const [audio, setAudio] = useState(null)
+
+      const [deliveryTitle, setDeliveryTitle] = useState('')
+      const [deliveryArtist, setDeliveryArtist] = useState('')
+      const [isrc, setIsrc] = useState('')
+      const [iswc, setIswc] = useState('')
+      const [releaseDate, setReleaseDate] = useState('')
+      const [explicit, setExplicit] = useState('false')
+      const [aiInvolved, setAiInvolved] = useState(true)
+      const [disclosureLabel, setDisclosureLabel] = useState('ai-generated')
+      const [destinations, setDestinations] = useState(['spotify'])
+      const [licenseAcknowledged, setLicenseAcknowledged] = useState(false)
+      const [artWidth, setArtWidth] = useState('3000')
+      const [artHeight, setArtHeight] = useState('3000')
+      const [artFormat, setArtFormat] = useState('jpg')
+      const [writers, setWriters] = useState([{ name: '', role: 'composer', share: '50' }, { name: '', role: 'lyricist', share: '50' }])
+      const [gate, setGate] = useState(null)
+
+      const [takes, setTakes] = useState([])
+      const [takeSeed, setTakeSeed] = useState('')
+      const [takeModel, setTakeModel] = useState('')
+      const [takeAudio, setTakeAudio] = useState('')
+      const [takeNote, setTakeNote] = useState('')
+      const [exported, setExported] = useState(null)
+
+      const [composition, setComposition] = useState(null)
+      const [craftReport, setCraftReport] = useState(null)
+      const [voicePath, setVoicePath] = useState('')
+      const [voice, setVoice] = useState(null)
+      const [rhymeWord, setRhymeWord] = useState('')
+      const [rhyme, setRhyme] = useState(null)
+      const [dialectId, setDialectId] = useState('')
+      const [theory, setTheory] = useState(null)
+      const [meterId, setMeterId] = useState('4/4')
+      const [grooveId, setGrooveId] = useState('')
+      const [humanizeId, setHumanizeId] = useState('mpc58')
+      const [chorusUp, setChorusUp] = useState('0')
+      const [density, setDensity] = useState('')
+      const [mixBus, setMixBus] = useState(null)
+      const [sessionInfo, setSessionInfo] = useState(null)
+      const [renderInfo, setRenderInfo] = useState(null)
+      const [structureDraft, setStructureDraft] = useState([])
+      const [mixExtra, setMixExtra] = useState(null)
+      const [searchOn, setSearchOn] = useState(true)
+      const [arrangeOn, setArrangeOn] = useState(true)
+      const [searchResult, setSearchResult] = useState(null)
+      const [verdict, setVerdict] = useState(null)
+      const [voicingSel, setVoicingSel] = useState('auto')
+      const [tensionsOn, setTensionsOn] = useState(false)
+      const [reharmOn, setReharmOn] = useState(false)
+      const [feelReport, setFeelReport] = useState(null)
+      const [notationReport, setNotationReport] = useState(null)
+      const [intakeState, setIntakeState] = useState(null)
+      const [scoreReport, setScoreReport] = useState(null)
+      const [prosodyReport, setProsodyReport] = useState(null)
+      const [pinyinText, setPinyinText] = useState('')
+
+      const projectArg = projectDir.trim() === '' ? {} : { project: projectDir.trim() }
+
+      const refreshList = useCallback(() => {
+        api('list', projectArg).then((result) => {
+          if (result.ok === true) setProjects(result.projects || [])
+          else setError(result.error || '列不出项目')
+        })
+      }, [projectDir])
+
+      useEffect(() => {
+        loadCatalog().then((data) => {
+          if (data !== null && data.ok === true) {
+            setCatalog(data)
+            setProjectDir((previous) => {
+              if (previous.trim() !== '') return previous
+              try {
+                const remembered = window.localStorage.getItem('music-hub:project')
+                if (typeof remembered === 'string' && remembered.trim() !== '') return remembered
+              } catch { /* storage may be blocked */ }
+              return (data.defaults && data.defaults.projectDir) || ''
+            })
+          } else setCatalogError('读取引擎目录失败；接口可能未注册。')
+        })
+      }, [])
+
+      useEffect(() => { refreshList() }, [refreshList])
+
+      useEffect(() => {
+        const value = projectDir.trim()
+        if (value === '') return
+        try { window.localStorage.setItem('music-hub:project', value) } catch { /* storage may be blocked */ }
+      }, [projectDir])
+
+      useEffect(() => {
+        const project = current && current.project ? current.project : null
+        setLyrics(project && typeof project.lyrics === 'string' ? project.lyrics : '')
+        setQc(project && project.qc ? project.qc : null)
+        setAudio(project && project.audio ? project.audio : null)
+        setGate(project && project.deliveryGate ? project.deliveryGate : null)
+        setTakes(project && Array.isArray(project.takes) ? project.takes : [])
+        setPrompts(null)
+        setExported(null)
+        setComposition(null)
+        setCraftReport(null)
+        setRhyme(null)
+        const savedVoice = project && project.voice ? project.voice : null
+        setVoice(savedVoice === null ? null : {
+          ok: true,
+          name: savedVoice.name || '',
+          file: savedVoice.file || '',
+          pitch: savedVoice.pitch || {},
+          timbre: savedVoice.timbre || {},
+          profile: savedVoice.profile || {},
+          frames: { voicedRatio: '—' },
+          findings: [],
+          note: '来自项目里保存的声纹（' + String(savedVoice.analyzedAt || '') + '）。',
+        })
+        if (project && project.plan) {
+          const spec = project.plan.spec || {}
+          setTitle(spec.title || '')
+          setArtist(spec.artist || '')
+          setGenreId(spec.genreId || 'pop')
+          setBpm(String(spec.bpm || ''))
+          setKeyName(spec.key || '')
+          setMood(Array.isArray(spec.mood) ? spec.mood.join(', ') : '')
+          setVocal(spec.vocal || '')
+          setAvoid(Array.isArray(spec.avoid) ? spec.avoid.join(', ') : '')
+          setLanguage(spec.language || 'en')
+          setDialectId(spec.dialectId || '')
+          setMeterId(shellSpec.meter || '4/4')
+          setStructureDraft((project.plan.sections || []).map((section) => ({ kind: section.kind, label: section.label, bars: section.bars })))
+          setMixExtra(null)
+          setEngine(project.engine || 'suno-v5.5')
+          const delivery = project.delivery || {}
+          setDeliveryTitle(delivery.title || spec.title || '')
+          setDeliveryArtist(delivery.artist || spec.artist || '')
+          setIsrc(delivery.isrc || '')
+          setIswc(delivery.iswc || '')
+          setReleaseDate(delivery.releaseDate || '')
+          setExplicit(delivery.explicit === true ? 'true' : delivery.explicit === false ? 'false' : '')
+          setAiInvolved(delivery.aiInvolved === false ? false : true)
+          setDisclosureLabel((delivery.disclosure && delivery.disclosure.label) || 'ai-generated')
+          setDestinations(delivery.disclosure && Array.isArray(delivery.disclosure.destinations) ? delivery.disclosure.destinations : [])
+          setLicenseAcknowledged(delivery.licenseAcknowledged === true)
+          setArtWidth(String((delivery.artwork && delivery.artwork.widthPx) || 3000))
+          setArtHeight(String((delivery.artwork && delivery.artwork.heightPx) || 3000))
+          setArtFormat((delivery.artwork && delivery.artwork.format) || 'jpg')
+          setWriters(Array.isArray(delivery.writers) && delivery.writers.length > 0
+            ? delivery.writers.map((entry) => ({ name: entry.name || '', role: entry.role || 'composer', share: String(entry.share === undefined ? '' : entry.share) }))
+            : [{ name: '', role: 'composer', share: '50' }, { name: '', role: 'lyricist', share: '50' }])
+        }
+      }, [current])
+
+      function run(op, payload, label) {
+        setBusy(label || op)
+        setError('')
+        setNotice('')
+        return api(op, Object.assign({}, projectArg, payload || {})).then((result) => {
+          setBusy('')
+          if (result.ok === false) setError(result.error || '操作失败')
+          return result
+        })
+      }
+
+      function openProject(slug) {
+        if (slug === '') { setCurrent(null); return }
+        run('get', { slug }, '载入项目').then((result) => {
+          if (result.ok === true) setCurrent({ slug: result.slug, project: result.project, file: result.file })
+        })
+      }
+
+      function makePlan() {
+        run('plan', {
+          title: title.trim() || 'Untitled',
+          artist: artist.trim(),
+          brief: brief.trim(),
+          genre: genreId,
+          dialect: dialectId === '' ? undefined : dialectId,
+          meter: meterId,
+          groove: grooveId === '' ? undefined : grooveId,
+          humanize: humanizeId === '' ? false : humanizeId,
+          finalChorusUp: Number(chorusUp) || 0,
+          harmonicRhythm: density === '' ? undefined : Number(density),
+          bpm: bpm.trim() === '' ? undefined : Number(bpm),
+          key: keyName.trim(),
+          durationSec: durationSec.trim() === '' ? undefined : Number(durationSec),
+          language,
+          mood,
+          vocal,
+          avoid,
+        }, '生成蓝图').then((result) => {
+          if (result.ok === true) {
+            setCurrent({ slug: result.slug, project: { slug: result.slug, plan: result.plan, lyrics: '', takes: [] }, file: result.file })
+            setLyrics('')
+            setPrompts(null)
+            setTheory(null)
+            refreshList()
+            setNotice('蓝图已生成并保存到 .music-hub/' + result.slug + '/')
+          }
+        })
+      }
+
+      function loadTheory() {
+        if (current === null) { setError('先生成蓝图'); return }
+        const spec = current.project.plan ? current.project.plan.spec || {} : {}
+        run('theory', {
+          topic: 'chords',
+          key: spec.key || keyName || 'C major',
+          dialect: dialectId === '' ? undefined : dialectId,
+          seventh: true,
+        }, '读取音阶').then((result) => {
+          if (result.ok === true) setTheory(result)
+        })
+      }
+
+      function makePrompts() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('prompt', { slug: current.slug, engine, cues, lyrics }, '生成提示词').then((result) => {
+          if (result.ok === true) setPrompts(result.prompts)
+        })
+      }
+
+      function runQc() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('qc', { slug: current.slug, lyrics }, '歌词体检').then((result) => {
+          if (result.ok === true) {
+            setQc(result.qc)
+            setCurrent((previous) => previous === null ? previous : Object.assign({}, previous, { project: Object.assign({}, previous.project, { lyrics, qc: result.qc }) }))
+          }
+        })
+      }
+
+      function analyze() {
+        if (audioPath.trim() === '') { setError('填一个音频路径'); return }
+        run('audio', { slug: current === null ? undefined : current.slug, path: audioPath.trim() }, '实测母带').then((result) => {
+          if (result.audio !== undefined && result.audio !== null) setAudio(result.audio)
+        })
+      }
+
+      function checkGate() {
+        if (current === null) { setError('先生成蓝图'); return }
+        const delivery = {
+          title: deliveryTitle.trim(),
+          artist: deliveryArtist.trim(),
+          isrc: isrc.trim(),
+          iswc: iswc.trim(),
+          releaseDate: releaseDate.trim(),
+          explicit: explicit === 'true' ? true : explicit === 'false' ? false : null,
+          aiInvolved,
+          disclosure: { label: disclosureLabel, destinations },
+          licenseAcknowledged,
+          writers: writers.map((entry) => ({ name: entry.name.trim(), role: entry.role, share: entry.share === '' ? 0 : Number(entry.share) })),
+          artwork: { widthPx: Number(artWidth) || 0, heightPx: Number(artHeight) || 0, format: artFormat },
+          lyrics,
+        }
+        run('delivery', { slug: current.slug, delivery, engine }, '过交付闸门').then((result) => {
+          if (result.ok === true) {
+            setGate(result.gate)
+            setCurrent((previous) => previous === null ? previous : Object.assign({}, previous, { project: Object.assign({}, previous.project, { delivery: result.delivery, deliveryGate: result.gate }) }))
+          }
+        })
+      }
+
+      function addTake() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('take', {
+          slug: current.slug,
+          takeAction: 'add',
+          take: { engine, model: takeModel, seed: takeSeed, audioPath: takeAudio, note: takeNote },
+        }, '记录 take').then((result) => {
+          if (result.ok === true) {
+            setTakes(result.takes || [])
+            setTakeSeed('')
+            setTakeNote('')
+            setTakeAudio('')
+          }
+        })
+      }
+
+      function doExport() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('export', { slug: current.slug, engine, cues }, '导出包').then((result) => {
+          if (result.ok === true) setExported(result)
+        })
+      }
+
+      function makeComposition() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('compose', {
+          slug: current.slug,
+          lyrics,
+          dialect: dialectId === '' ? undefined : dialectId,
+          meter: meterId,
+          groove: grooveId === '' ? undefined : grooveId,
+          search: searchOn ? 8 : undefined,
+          arrange: arrangeOn || undefined,
+          voicing: voicingSel === 'auto' ? undefined : voicingSel,
+          tensions: tensionsOn || undefined,
+          reharm: reharmOn || undefined,
+        }, '生成作曲').then((result) => {
+          if (result.ok !== true) return
+          setComposition(result.composition)
+          setSearchResult(result.search || null)
+          setVerdict(result.critique || null)
+        })
+      }
+
+      function loadMix() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('mix', { topic: 'plan', slug: current.slug, meter: meterId }, '读取混音方案').then((result) => {
+          if (result.ok === true) setMixBus(result)
+        })
+      }
+
+      function writeStems() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('mix', { topic: 'stems', slug: current.slug }, '导出分轨').then((result) => {
+          if (result.ok === true) setSessionInfo({ kind: 'stems', result })
+        })
+      }
+
+      function writeRpp() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('mix', { topic: 'rpp', slug: current.slug }, '生成工程').then((result) => {
+          if (result.ok === true) setSessionInfo({ kind: 'rpp', result })
+        })
+      }
+
+      function renderAudio() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('mix', { topic: 'render', slug: current.slug }, '渲染 WAV').then((result) => {
+          if (result.ok === true) setRenderInfo(result.render)
+        })
+      }
+
+      function moveStructure(index, direction) {
+        setStructureDraft((previous) => {
+          const next = previous.slice()
+          const target = index + direction
+          if (target < 0 || target >= next.length) return previous
+          const [moved] = next.splice(index, 1)
+          next.splice(target, 0, moved)
+          return next
+        })
+      }
+
+      function resizeStructure(index, bars) {
+        const value = Math.max(1, Math.round(Number(bars) || 1))
+        setStructureDraft((previous) => previous.map((section, position) => (position === index ? Object.assign({}, section, { bars: value }) : section)))
+      }
+
+      function removeStructure(index) {
+        setStructureDraft((previous) => (previous.length <= 1 ? previous : previous.filter((section, position) => position !== index)))
+      }
+
+      function applyStructure() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('structure', { slug: current.slug, sections: structureDraft.map((section) => ({ kind: section.kind, bars: section.bars })) }, '更新结构').then((result) => {
+          if (result.ok !== true) return
+          setNotice('结构已更新：' + result.totals.bars + ' 小节 · ' + result.totals.duration)
+          return run('get', { slug: current.slug }, '刷新项目').then((fresh) => {
+            if (fresh.ok === true) setCurrent({ slug: fresh.slug, project: fresh.project, file: fresh.file })
+            setComposition(null)
+          })
+        })
+      }
+
+      function runMixExtra(topic) {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('mix', { topic, slug: current.slug }, topic).then((result) => {
+          if (result.ok === true) setMixExtra({ topic, result })
+        })
+      }
+
+      function learnGroove() {
+        if (audioPath.trim() === '') { setError('先填参考音频路径'); return }
+        run('rhythm', { topic: 'learn', path: audioPath.trim(), slug: current === null ? undefined : current.slug }, '学律动').then((result) => {
+          if (result.ok === true) setFeelReport(result.feel)
+        })
+      }
+
+      function exportNotation() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('notation', { slug: current.slug }, '导出记谱').then((result) => {
+          if (result.ok === true) setNotationReport(result.notation)
+        })
+      }
+
+      function intakeCall(topic, extra) {
+        const payload = Object.assign({ topic, id: intakeState === null ? undefined : intakeState.id }, extra || {})
+        run('intake', payload, '会话').then((result) => {
+          if (result.ok === true) setIntakeState(Object.assign({}, intakeState, result))
+        })
+      }
+
+      function startIntake() {
+        run('intake', { topic: 'start' }, '开始会话').then((result) => {
+          if (result.ok === true) setIntakeState({ id: result.id, stage: 'intake', coldStart: result.coldStart })
+        })
+      }
+
+      function answerIntake(questionId, choice) {
+        intakeCall('answer', { question: questionId, choice })
+      }
+
+      function sampleIntake() {
+        intakeCall('sample', { render: true })
+      }
+
+      function chooseIntake(side) {
+        intakeCall('choose', { side })
+      }
+
+      function finalizeIntake() {
+        intakeCall('finalize')
+      }
+
+      function renderScore() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('notation', { topic: 'svg', slug: current.slug, inline: true }, '生成乐谱').then((result) => {
+          if (result.ok === true) setScoreReport(result)
+        })
+      }
+      function checkProsody() {
+        if (current === null) { setError('先生成蓝图'); return }
+        const words = pinyinText.trim() === '' ? undefined : pinyinText.trim().split(/[\s,]+/).filter((word) => word !== '')
+        run('prosody', { slug: current.slug, lyrics, pinyin: words }, '韵律体检').then((result) => {
+          if (result.ok === true) setProsodyReport(result)
+        })
+      }
+
+      function makeCraft() {
+        if (current === null) { setError('先生成蓝图'); return }
+        run('craft', { slug: current.slug, lyrics }, '作词建议').then((result) => {
+          if (result.ok === true) setCraftReport(result.craft)
+        })
+      }
+
+      function lookupRhyme() {
+        if (rhymeWord.trim() === '') { setError('填一个词'); return }
+        run('rhyme', { word: rhymeWord.trim() }, '查韵脚').then((result) => {
+          if (result.ok === true) setRhyme(result)
+        })
+      }
+
+      function runVoice() {
+        if (voicePath.trim() === '') { setError('填一段参考人声路径'); return }
+        run('voice', { path: voicePath.trim(), slug: current === null ? undefined : current.slug, seconds: 20 }, '分析声纹').then((result) => {
+          if (result.voice !== undefined && result.voice !== null && result.voice.ok === true) setVoice(result.voice)
+          else if (result.ok !== true && result.error !== undefined) setError(String(result.error))
+        })
+      }
+
+      const engineOptions = (catalog && Array.isArray(catalog.engines) ? catalog.engines : []).map((entry) => ({ value: entry.id, label: entry.label + (entry.limitsSource === 'unverified' ? '（上限未公布）' : '') }))
+      const genreOptions = (catalog && Array.isArray(catalog.genres) ? catalog.genres : []).map((entry) => ({ value: entry.id, label: entry.label + ' · ' + entry.bpm[0] + '–' + entry.bpm[1] }))
+      const dialectOptions = (catalog && Array.isArray(catalog.dialects) ? catalog.dialects : []).map((entry) => ({ value: entry.id, label: entry.label + ' · ' + entry.scale + ' · ' + entry.bpm[0] + '–' + entry.bpm[1] }))
+      const meterOptions = (catalog && Array.isArray(catalog.meters) ? catalog.meters : []).map((entry) => ({ value: entry.id, label: entry.id + ' · ' + entry.label }))
+      const grooveOptions = (catalog && Array.isArray(catalog.grooves) ? catalog.grooves : []).map((entry) => ({ value: entry.id, label: entry.label }))
+      const platformOptions = catalog && Array.isArray(catalog.platforms) ? catalog.platforms : []
+      const plan = current && current.project && current.project.plan ? current.project.plan : null
+      const spec = plan ? plan.spec || {} : {}
+      const engineInfo = prompts ? prompts.engine : (catalog && Array.isArray(catalog.engines) ? catalog.engines.find((entry) => entry.id === engine) : null)
+
+      const tabs = [
+        { id: 'plan', label: '蓝图' },
+        { id: 'compose', label: '作曲' },
+        { id: 'lyrics', label: '歌词 / 作词' },
+        { id: 'prompt', label: '提示词' },
+        { id: 'voice', label: '声纹' },
+        { id: 'master', label: '母带' },
+        { id: 'deliver', label: '交付' },
+        { id: 'intake', label: '会话' },
+        { id: 'takes', label: '版本' },
+      ]
+
+      const tabsView = h('div', { className: 'mwb-tabs', key: 'tabs', role: 'tablist', 'aria-label': '音乐工作台分区' }, tabs.map((entry) => h('button', {
+        key: entry.id,
+        type: 'button',
+        role: 'tab',
+        id: 'mwb-tab-' + entry.id,
+        'aria-selected': tab === entry.id ? 'true' : 'false',
+        'aria-controls': 'mwb-panel-' + entry.id,
+        className: 'mwb-tab',
+        onClick: () => setTab(entry.id),
+      }, entry.label)))
+
+      const statusLine = busy !== '' ? span('mwb-badge', { key: 'busy' }, '处理中：' + busy) : null
+
+      function projectSelect() {
+        return h('select', {
+          className: 'mwb-select',
+          value: current === null ? '' : current.slug,
+          'aria-label': '选择项目',
+          onChange: (event) => openProject(event.target.value),
+        }, [h('option', { key: '', value: '' }, projects.length === 0 ? '还没有项目' : '选择项目…')].concat(projects.map((entry) => h('option', { key: entry.slug, value: entry.slug }, entry.title + ' · ' + entry.genre + ' · ' + (entry.duration || '—') + 's'))))
+      }
+
+      const header = div('mwb-head', { key: 'head' }, [
+        div('', { key: 'l' }, [
+          div('mwb-title', { key: 't' }, 'AI 音乐制作工作台'),
+          div('mwb-sub', { key: 's' }, '蓝图 → 提示词 → 歌词 → 母带 → 交付。全部离线可复现；不代替引擎出声。'),
+        ]),
+        div('mwb-row', { key: 'r' }, [
+          current !== null ? span('mwb-badge', { key: 'slug' }, '`' + current.slug + '`') : span('mwb-status', { key: 'none' }, '未载入项目'),
+          statusLine,
+        ]),
+      ])
+
+      const toolbar = div('mwb-toolbar', { key: 'toolbar' }, [
+        field('项目目录', inputBox(projectDir, setProjectDir, (catalog && catalog.defaults && catalog.defaults.projectDir) || '默认当前会话工作目录'), '留空则使用会话工作目录；项目写入 <目录>/.music-hub/'),
+        field('项目', projectSelect()),
+        div('mwb-row', { key: 'actions' }, [
+          button('刷新列表', refreshList, { small: true, ghost: true }),
+          button('新建蓝图', () => setTab('plan'), { small: true }),
+        ]),
+      ])
+
+      const planPanel = div('mwb-panel', { key: 'plan', role: 'tabpanel', id: 'mwb-panel-plan', 'aria-labelledby': 'mwb-tab-plan' }, [
+        plan === null
+          ? null
+          : div('mwb-card', { key: 'structure-edit' }, [
+            div('mwb-cardtitle', { key: 't' }, '结构编辑（改完立即重作曲）'),
+            div('mwb-scroll', { key: 'scroll' }, h('table', { className: 'mwb-table' }, [
+              h('thead', { key: 'h' }, h('tr', {}, ['#', '段落', '小节', '操作'].map((label) => h('th', { key: label }, label)))),
+              h('tbody', { key: 'b' }, structureDraft.map((section, index) => h('tr', { key: 'sec' + String(index) }, [
+                h('td', { key: 'i', className: 'is-num' }, String(index + 1)),
+                h('td', { key: 'l' }, section.label || section.kind),
+                h('td', { key: 'bars', className: 'is-num' }, inputBox(String(section.bars), (value) => resizeStructure(index, value), '4', { key: 'bars' + String(index), inputMode: 'numeric' })),
+                h('td', { key: 'ops' }, div('mwb-row', {}, [
+                  button('上移', () => moveStructure(index, -1), { small: true, ghost: true, disabled: index === 0 }),
+                  button('下移', () => moveStructure(index, 1), { small: true, ghost: true, disabled: index === structureDraft.length - 1 }),
+                  button('删除', () => removeStructure(index), { small: true, ghost: true, disabled: structureDraft.length <= 1 }),
+                ])),
+              ]))),
+            ])),
+            div('mwb-row', { key: 'r' }, [
+              button('应用并重作曲', applyStructure, { primary: true, disabled: busy !== '' || current === null || structureDraft.length === 0 }),
+              span('mwb-note', { key: 'n' }, '重算小节/秒数、重排和声与旋律；歌词与交付信息保留'),
+            ]),
+          ]),
+        div('mwb-card', { key: 'form' }, [
+          div('mwb-cardtitle', { key: 't' }, 'Brief → 制作蓝图'),
+          div('mwb-grid', { key: 'grid1' }, [
+            field('标题', inputBox(title, setTitle, 'Midnight Avenue')),
+            field('艺人', inputBox(artist, setArtist, '可留空')),
+            field('曲风', selectBox(genreId, setGenreId, genreOptions.length > 0 ? genreOptions : [{ value: 'pop', label: '流行 Pop' }])),
+            field('音乐方言', selectBox(dialectId, setDialectId, [{ value: '', label: '不用方言' }].concat(dialectOptions))),
+            field('语言', selectBox(language, setLanguage, [{ value: 'en', label: 'English' }, { value: 'zh', label: '中文' }, { value: 'ja', label: '日本語' }])),
+          ]),
+          field('创作 brief', areaBox(brief, setBrief, '画面、情绪、参考场景', 3)),
+          div('mwb-grid', { key: 'grid2' }, [
+            field('BPM', inputBox(bpm, setBpm, '留空用曲风默认值', { inputMode: 'numeric' })),
+            field('调式', inputBox(keyName, setKeyName, '留空用曲风默认调')),
+            field('目标时长（秒）', inputBox(durationSec, setDurationSec, '例如 180', { inputMode: 'numeric' })),
+            field('拍号', selectBox(meterId, setMeterId, meterOptions.length > 0 ? meterOptions : [{ value: '4/4', label: '4/4' }])),
+            field('Groove', selectBox(grooveId, setGrooveId, [{ value: '', label: '跟随曲风/方言' }].concat(grooveOptions))),
+          ]),
+          div('mwb-grid2', { key: 'grid3' }, [
+            field('情绪（逗号分隔）', inputBox(mood, setMood, 'nostalgic, neon')),
+            field('人声描述', inputBox(vocal, setVocal, 'female alto, breathy')),
+          ]),
+          div('mwb-grid', { key: 'grid4' }, [
+            field('人性化', selectBox(humanizeId, setHumanizeId, [
+              { value: '', label: '关闭' },
+              { value: 'tight', label: 'tight（紧）' },
+              { value: 'mpc54', label: 'mpc54（轻 swing）' },
+              { value: 'mpc58', label: 'mpc58（中 swing）' },
+              { value: 'mpc62', label: 'mpc62（重 swing）' },
+              { value: 'triplet', label: 'triplet（三连）' },
+              { value: 'shuffle', label: 'shuffle' },
+              { value: 'lazy', label: 'lazy（拖后）' },
+              { value: 'pushed', label: 'pushed（抢拍）' },
+            ])),
+            field('末副歌升调（半音）', selectBox(chorusUp, setChorusUp, [
+              { value: '0', label: '不升' }, { value: '1', label: '+1' }, { value: '2', label: '+2' }, { value: '3', label: '+3' },
+            ])),
+            field('和弦密度（每小节）', selectBox(density, setDensity, [
+              { value: '', label: '自动' }, { value: '0.5', label: '0.5（两小节一个）' }, { value: '1', label: '1' }, { value: '2', label: '2' }, { value: '4', label: '4' },
+            ])),
+          ]),
+          field('排除项（进入 negative prompt）', inputBox(avoid, setAvoid, 'choir, autotune')),
+          div('mwb-row', { key: 'go' }, [
+            button('生成蓝图', makePlan, { primary: true, disabled: busy !== '' }),
+            span('mwb-note', { key: 'hint' }, engineInfo ? '' : '蓝图只依赖曲风预设与本机计算，不发网络请求'),
+          ]),
+        ]),
+        plan === null
+          ? div('mwb-empty', { key: 'empty' }, '还没有蓝图。填好上面的 brief 后点「生成蓝图」，会得到段落、能量曲线和编曲矩阵，并写入项目文件。')
+          : h(React.Fragment, { key: 'result' }, [
+            div('mwb-card', { key: 'summary' }, [
+              div('mwb-cardtitle', { key: 't' }, '概览'),
+              div('mwb-kv', { key: 'k1' }, [span('', { key: 'a' }, '曲风 / 速度 / 调式'), span('', { key: 'b' }, spec.genre + ' · ' + spec.bpm + ' BPM · ' + spec.key)]),
+              div('mwb-kv', { key: 'k2' }, [span('', { key: 'a' }, '总长 / 小节 / 段落'), span('', { key: 'b' }, plan.totals.duration + ' · ' + plan.totals.bars + ' 小节 · ' + plan.totals.sections + ' 段（演唱 ' + plan.totals.vocalSections + '）')]),
+              div('mwb-kv', { key: 'k3' }, [span('', { key: 'a' }, '文件'), span('', { key: 'b' }, (current && current.file) || '')]),
+              h(EnergyCurve, { key: 'curve', curve: plan.curve }),
+              (plan.notes || []).length > 0 ? div('mwb-note', { key: 'notes' }, plan.notes.join(' ｜ ')) : null,
+            ]),
+            div('mwb-card', { key: 'structure' }, [
+              div('mwb-cardtitle', { key: 't' }, '结构'),
+              div('mwb-scroll', { key: 'scroll' }, h('table', { className: 'mwb-table' }, [
+                h('thead', { key: 'h' }, h('tr', {}, ['#', '段落', '小节', '起点', '时长', '能量', '音节/行', '有词'].map((label) => h('th', { key: label }, label)))),
+                h('tbody', { key: 'b' }, plan.sections.map((section, index) => h('tr', { key: section.id }, [
+                  h('td', { key: 'i', className: 'is-num' }, String(index + 1)),
+                  h('td', { key: 'l' }, section.label),
+                  h('td', { key: 'bars', className: 'is-num' }, String(section.bars)),
+                  h('td', { key: 'start', className: 'is-num' }, section.startSec + 's'),
+                  h('td', { key: 'dur', className: 'is-num' }, section.seconds + 's'),
+                  h('td', { key: 'energy', className: 'is-num' }, String(section.energy)),
+                  h('td', { key: 'syl', className: 'is-num' }, section.instrumental ? '器乐' : section.syllableTarget.join('–')),
+                  h('td', { key: 'lines', className: 'is-num' }, section.instrumental ? '—' : String(section.lines)),
+                ]))),
+              ])),
+            ]),
+            div('mwb-card', { key: 'arrange' }, [
+              div('mwb-cardtitle', { key: 't' }, '编曲矩阵（● 全奏 · ◐ 半奏 · · 缺席）'),
+              div('mwb-scroll', { key: 'scroll' }, h('table', { className: 'mwb-table' }, [
+                h('thead', { key: 'h' }, h('tr', {}, ['段落'].concat(plan.arrangement.layers.map((layer) => layer.label)).map((label) => h('th', { key: label }, label)))),
+                h('tbody', { key: 'b' }, plan.arrangement.sections.map((entry) => h('tr', { key: entry.id }, [h('td', { key: 'l' }, entry.label)].concat(plan.arrangement.layers.map((layer) => {
+                  const value = entry.cells[layer.id]
+                  return h('td', { key: layer.id, className: 'is-num' }, value === 'on' ? '●' : value === 'lite' ? '◐' : '·')
+                }))))),
+              ])),
+            ]),
+          ]),
+      ])
+
+      const composePanel = div('mwb-panel', { key: 'compose', role: 'tabpanel', id: 'mwb-panel-compose', 'aria-labelledby': 'mwb-tab-compose' }, [
+        div('mwb-card', { key: 'go' }, [
+          div('mwb-cardtitle', { key: 't' }, '和弦 · 旋律 · 贝斯 · 鼓'),
+          div('mwb-note', { key: 'h' }, '按蓝图的调式与曲风选功能进行，声部连接取最省力的转位；旋律按歌词音节逐字落位。有项目声纹时按实测音域出旋律。'),
+          div('mwb-row', { key: 'r' }, [
+            button('生成作曲', makeComposition, { primary: true, disabled: busy !== '' || current === null }),
+            check(searchOn, setSearchOn, '搜索 8 个候选', 'search'),
+            check(arrangeOn, setArrangeOn, '编曲起伏（fill）', 'arrange'),
+            check(tensionsOn, setTensionsOn, '张力音', 'tensions'),
+            check(reharmOn, setReharmOn, '桥段重配', 'reharm'),
+            field('排列', selectBox(voicingSel, setVoicingSel, [
+              { value: 'auto', label: '自动（最省力）' },
+              { value: 'close', label: 'close' },
+              { value: 'drop2', label: 'drop-2' },
+              { value: 'open', label: 'open' },
+              { value: 'quartal', label: 'quartal' },
+            ])),
+            current === null ? span('mwb-note', { key: 'n' }, '先建立蓝图') : span('mwb-note', { key: 'f' }, '写出 composition.mid（5 轨）+ chords.md'),
+          ]),
+          verdict === null ? null : div('mwb-note', { key: 'verdict' }, '评分 ' + String(verdict.score) + ' / 100（' + String(verdict.grade) + '）'
+            + ' · 和声 ' + String(verdict.axes.harmony.score) + ' · 声部 ' + String(verdict.axes.voiceLeading.score)
+            + ' · 旋律 ' + String(verdict.axes.melody.score) + ' · 律动 ' + String(verdict.axes.groove.score)
+            + ' · 编曲 ' + String(verdict.axes.arrangement.score)),
+        ]),
+        searchResult === null ? null : div('mwb-card', { key: 'search' }, [
+          div('mwb-cardtitle', { key: 't' }, '候选对比（' + String(searchResult.candidates) + ' 个 · ' + String(searchResult.elapsedMs) + ' ms）'),
+          div('mwb-scroll', { key: 'scroll' }, h('table', { className: 'mwb-table' }, [
+            h('thead', { key: 'h' }, h('tr', {}, ['#', 'feel', '总分', '和声', '声部', '旋律', '律动', '编曲'].map((label) => h('th', { key: label }, label)))),
+            h('tbody', { key: 'b' }, (searchResult.scorecard || []).map((entry) => h('tr', { key: 'c' + String(entry.index) }, [
+              h('td', { key: 'i', className: 'is-num' }, String(entry.index)),
+              h('td', { key: 't' }, entry.humanize || '—'),
+              h('td', { key: 's', className: 'is-num' }, String(entry.score)),
+              h('td', { key: 'a1', className: 'is-num' }, String(entry.axes.harmony)),
+              h('td', { key: 'a2', className: 'is-num' }, String(entry.axes.voiceLeading)),
+              h('td', { key: 'a3', className: 'is-num' }, String(entry.axes.melody)),
+              h('td', { key: 'a4', className: 'is-num' }, String(entry.axes.groove)),
+              h('td', { key: 'a5', className: 'is-num' }, String(entry.axes.arrangement)),
+            ]))),
+          ])),
+          div('mwb-note', { key: 'n' }, '分差 ' + String(searchResult.spread) + '：' + (searchResult.spread < 4 ? '候选差别不大，换 brief 比换 seed 更有效。' : '候选差别明显，值得挑一版留着。')),
+        ]),
+        composition === null
+          ? div('mwb-empty', { key: 'empty' }, '还没有作曲结果。点「生成作曲」会得到每段的和弦进行、终止式、钢琴卷帘，以及可直接拖进 DAW 的多轨 MIDI。')
+          : h(React.Fragment, { key: 'out' }, [
+            div('mwb-card', { key: 'sum' }, [
+              div('mwb-cardtitle', { key: 't' }, '概览'),
+              div('mwb-grid', { key: 'g' }, [
+                div('mwb-kv', { key: 'k1' }, [span('', { key: 'a' }, '调式'), span('', { key: 'b' }, composition.key.label)]),
+                div('mwb-kv', { key: 'k2' }, [span('', { key: 'a' }, '速度 / 曲风'), span('', { key: 'b' }, String(composition.bpm) + ' BPM · ' + String(composition.feel))]),
+                div('mwb-kv', { key: 'k3' }, [span('', { key: 'a' }, '和弦数'), span('', { key: 'b' }, String(composition.totals.chords))]),
+                div('mwb-kv', { key: 'k4' }, [span('', { key: 'a' }, '旋律音 / 音域'), span('', { key: 'b' }, String(composition.totals.melodyNotes) + ' · ' + String(composition.totals.rangeLabel))]),
+                div('mwb-kv', { key: 'k0' }, [span('', { key: 'a' }, '拍号 / groove'), span('', { key: 'b' }, String(composition.meter ? composition.meter.id : '4/4') + ' · ' + String(composition.groove ? composition.groove.feel : '—'))]),
+                div('mwb-kv', { key: 'k5' }, [span('', { key: 'a' }, '方言 / 音阶'), span('', { key: 'b' }, composition.dialect === null || composition.dialect === undefined ? '—' : composition.dialect.label + ' · ' + String(composition.scaleLabel || ''))]),
+              ]),
+              h(PianoRoll, { key: 'roll', sections: composition.sections }),
+            ]),
+            div('mwb-card', { key: 'chords' }, [
+              div('mwb-cardtitle', { key: 't' }, '和弦进行'),
+              div('mwb-scroll', { key: 'scroll' }, h('table', { className: 'mwb-table' }, [
+                h('thead', { key: 'h' }, h('tr', {}, ['段落', '小节', '和弦', '终止', '旋律音'].map((label) => h('th', { key: label }, label)))),
+                h('tbody', { key: 'b' }, composition.sections.map((section) => h('tr', { key: section.id }, [
+                  h('td', { key: 'l' }, section.label),
+                  h('td', { key: 'bars', className: 'is-num' }, String(section.bars)),
+                  h('td', { key: 'c' }, section.chords.map((chord) => chord.name).join(' – ') + '  (' + section.chords.map((chord) => chord.roman).join('-') + ')'),
+                  h('td', { key: 'cad' }, section.cadence.label),
+                  h('td', { key: 'm', className: 'is-num' }, String(section.melody.length)),
+                ]))),
+              ])),
+            ]),
+            div('mwb-card', { key: 'theory' }, [
+              div('mwb-cardtitle', { key: 't' }, '音阶与和弦'),
+              div('mwb-row', { key: 'r' }, [
+                button('查看音阶 / 和弦', loadTheory, { small: true, disabled: busy !== '' || current === null }),
+                span('mwb-note', { key: 'h' }, '按当前调式与方言拼写音阶，并列出七和弦级数'),
+              ]),
+              theory === null
+                ? null
+                : h(React.Fragment, { key: 'rep' }, [
+                  div('mwb-note', { key: 'scale' }, String(theory.key) + ' · ' + String(theory.scale) + '：' + (theory.notes || []).map((note) => note.name).join(' – ')),
+                  div('mwb-scroll', { key: 'scroll' }, h('table', { className: 'mwb-table' }, [
+                    h('thead', { key: 'h' }, h('tr', {}, ['级数', '和弦', '罗马数字'].map((label) => h('th', { key: label }, label)))),
+                    h('tbody', { key: 'b' }, (theory.chords || []).map((chord) => h('tr', { key: chord.degreeLabel }, [
+                      h('td', { key: 'd', className: 'is-num' }, String(chord.degreeLabel)),
+                      h('td', { key: 's' }, chord.symbol),
+                      h('td', { key: 'r' }, chord.roman),
+                    ]))),
+                  ])),
+                  theory.dialect === null || theory.dialect === undefined ? null : div('mwb-note', { key: 'dialect' }, '方言和弦池：' + theory.dialect.chords.join(' / ')),
+                ]),
+            ]),
+            composition.warnings.length > 0
+              ? div('mwb-card', { key: 'warn' }, [div('mwb-cardtitle', { key: 't' }, '作曲校验'), findingsList(composition.warnings.map((entry) => Object.assign({}, entry, { where: '', expected: '', actual: '' })), 'cw')])
+              : null,
+          ]),
+      ])
+
+      const promptPanel = div('mwb-panel', { key: 'prompt', role: 'tabpanel', id: 'mwb-panel-prompt', 'aria-labelledby': 'mwb-tab-prompt' }, [
+        div('mwb-card', { key: 'controls' }, [
+          div('mwb-cardtitle', { key: 't' }, '引擎方言与字符预算'),
+          div('mwb-grid', { key: 'grid' }, [
+            field('引擎', selectBox(engine, setEngine, engineOptions.length > 0 ? engineOptions : [{ value: 'suno-v5.5', label: 'Suno v5.5' }])),
+            field('段落小节数标签', div('mwb-row', { key: 'r' }, [check(cues, setCues, '在歌词框加入制作提示'), engineInfo !== null && engineInfo !== undefined && engineInfo.barTags ? span('mwb-chip', { key: 'c' }, '支持 [VERSE 1 8]') : span('mwb-chip', { key: 'c' }, '无小节数标签')])),
+          ]),
+          div('mwb-row', { key: 'go' }, [
+            button('生成提示词', makePrompts, { primary: true, disabled: busy !== '' || current === null }),
+            current === null ? span('mwb-note', { key: 'h' }, '先在上一个 Tab 生成蓝图') : span('mwb-note', { key: 'h' }, '歌词来自「歌词体检」Tab 里的内容'),
+          ]),
+          engineInfo !== null && engineInfo !== undefined ? div('mwb-note', { key: 'lic' }, '授权备注：' + String(engineInfo.licensing || '—')) : null,
+        ]),
+        prompts === null
+          ? div('mwb-empty', { key: 'empty' }, '选择引擎后生成提示词。风格框会自动合并同义描述并按字符上限截断；歌词框按该引擎的段落标签方言书写。')
+          : h(React.Fragment, { key: 'out' }, [
+            div('mwb-grid2', { key: 'boxes' }, [
+              div('mwb-card', { key: 'style' }, [
+                div('mwb-cardtitle', { key: 't' }, 'Style'),
+                budget(prompts.style.used, prompts.style.limit, '风格框', 'b1'),
+                h('textarea', { key: 'ta', className: 'mwb-textarea mwb-mono', readOnly: true, value: prompts.style.text }),
+                div('mwb-row', { key: 'r' }, [
+                  button('复制 style', () => copyText(prompts.style.text, setCopyState), { small: true }),
+                  button('用精简版', () => { setPrompts(Object.assign({}, prompts, { style: Object.assign({}, prompts.style, { text: prompts.styleConservative.text, used: prompts.styleConservative.used }) })) }, { small: true, ghost: true }),
+                  copyState !== '' ? span('mwb-status', { key: 'c' }, copyState) : null,
+                ]),
+                prompts.negative.text !== '' ? div('mwb-note', { key: 'neg' }, '排除项：' + prompts.negative.text) : null,
+                div('mwb-chiplist', { key: 'chips' }, prompts.style.descriptors.map((entry, index) => span('mwb-chip', { key: String(index) }, entry.group + '：' + entry.text))),
+              ]),
+              div('mwb-card', { key: 'lyrics' }, [
+                div('mwb-cardtitle', { key: 't' }, 'Lyrics'),
+                budget(prompts.lyrics.used, prompts.lyrics.limit, '歌词框', 'b2'),
+                h('textarea', { key: 'ta', className: 'mwb-textarea mwb-mono', readOnly: true, value: prompts.lyrics.text }),
+                div('mwb-row', { key: 'r' }, [button('复制 lyrics', () => copyText(prompts.lyrics.text, setCopyState), { small: true })]),
+              ]),
+            ]),
+            prompts.warnings.length > 0 ? div('mwb-card', { key: 'warn' }, [div('mwb-cardtitle', { key: 't' }, '校验'), findingsList(prompts.warnings.map((entry) => Object.assign({}, entry, { where: '', expected: '', actual: '' })), 'pw')]) : null,
+          ]),
+      ])
+
+      const lyricPanel = div('mwb-panel', { key: 'lyrics', role: 'tabpanel', id: 'mwb-panel-lyrics', 'aria-labelledby': 'mwb-tab-lyrics' }, [
+        div('mwb-card', { key: 'editor' }, [
+          div('mwb-cardtitle', { key: 't' }, '歌词（用 [Verse 1] / [Chorus] 分段）'),
+          h('textarea', {
+            key: 'editor',
+            className: 'mwb-textarea mwb-mono',
+            value: lyrics,
+            rows: 14,
+            spellCheck: false,
+            placeholder: '[Verse 1]\n…\n\n[Chorus]\n…',
+            onChange: (event) => setLyrics(event.target.value),
+          }),
+          div('mwb-row', { key: 'r' }, [
+            button('保存并体检', runQc, { primary: true, disabled: busy !== '' || current === null }),
+            span('mwb-status', { key: 's' }, String(lyrics.length) + ' 字符'),
+            current === null ? span('mwb-note', { key: 'h' }, '先建立蓝图') : null,
+          ]),
+        ]),
+        div('mwb-card', { key: 'prosody' }, [
+          div('mwb-cardtitle', { key: 't' }, '韵律体检（重音 ↔ 旋律）'),
+          div('mwb-note', { key: 'h' }, '看重读音节是否落在强拍、是否更长或更高、高音是否用了闭口元音。中文押韵需要拼音（按十三辙归并），汉字本身不构成韵脚。'),
+          div('mwb-grid', { key: 'g' }, [
+            field('中文拼音（逗号分隔，可选）', inputBox(pinyinText, setPinyinText, 'an, jian, tian, yang')),
+          ]),
+          div('mwb-row', { key: 'r' }, [
+            button('韵律体检', checkProsody, { small: true, disabled: busy !== '' || current === null }),
+            prosodyReport === null ? null : span('mwb-note', { key: 'o' }, '得分 ' + String(prosodyReport.score) + ' / 100 · 覆盖 ' + String(Math.round((prosodyReport.coverage || 0) * 100)) + '%'
+              + (prosodyReport.chinese === undefined ? '' : ' · 韵辙 ' + (prosodyReport.chinese.groups || []).map((group) => group.category).join('/'))),
+          ]),
+          prosodyReport === null ? null : h(React.Fragment, { key: 'findings' }, (prosodyReport.findings || []).map((entry, index) => div('mwb-note', { key: 'f' + String(index) }, entry.ruleId + '：' + entry.actual + ' → ' + entry.fix))),
+        ]),
+        div('mwb-card', { key: 'rhyme' }, [
+          div('mwb-cardtitle', { key: 't' }, '押韵助手'),
+          div('mwb-row', { key: 'r' }, [
+            inputBox(rhymeWord, setRhymeWord, 'night / rain / you', { key: 'word' }),
+            button('查韵脚', lookupRhyme, { small: true, disabled: busy !== '' }),
+          ]),
+          rhyme === null
+            ? div('mwb-note', { key: 'h' }, '输入一个词，得到完美韵与近韵。引擎按拼写归类韵脚，属于近似韵，不是音标级。')
+            : h(React.Fragment, { key: 'out' }, [
+              div('mwb-kv', { key: 'k' }, [span('', { key: 'a' }, '韵脚键'), span('', { key: 'b' }, String(rhyme.key || '—'))]),
+              rhyme.perfect.length > 0 ? div('mwb-note', { key: 'p' }, '完美韵：' + rhyme.perfect.join(' · ')) : null,
+              rhyme.near.length > 0 ? div('mwb-note', { key: 'n' }, '近韵：' + rhyme.near.join(' · ')) : null,
+            ]),
+        ]),
+        div('mwb-card', { key: 'craft' }, [
+          div('mwb-cardtitle', { key: 't' }, '作词建议'),
+          div('mwb-row', { key: 'r' }, [
+            button('生成作词建议', makeCraft, { primary: true, disabled: busy !== '' || current === null }),
+            span('mwb-note', { key: 'h' }, '钩子草稿 · 压行重写 · 韵式建议 · 弱结尾'),
+          ]),
+          craftReport === null ? null : h(React.Fragment, { key: 'rep' }, [
+            craftReport.hooks.length > 0 ? div('mwb-scroll', { key: 'hooks' }, h('table', { className: 'mwb-table' }, [
+              h('thead', { key: 'h' }, h('tr', {}, ['钩子', '草稿', '理由'].map((label) => h('th', { key: label }, label)))),
+              h('tbody', { key: 'b' }, craftReport.hooks.map((hook) => h('tr', { key: hook.label }, [
+                h('td', { key: 'l' }, hook.label),
+                h('td', { key: 'd' }, hook.lines.join(' / ')),
+                h('td', { key: 'r' }, hook.rationale),
+              ]))),
+            ])) : null,
+            craftReport.rewrites.length > 0 ? div('mwb-note', { key: 'rw' }, '压行：' + craftReport.rewrites.map((entry) => '「' + entry.from + '」→「' + entry.to + '」(' + String(entry.toSyllables) + ' 音节' + (entry.ok ? '' : '，仍超') + ')').join('；')) : null,
+            craftReport.advice.length > 0 ? div('mwb-note', { key: 'adv' }, craftReport.advice.join(' ')) : null,
+            div('mwb-chiplist', { key: 'scheme' }, craftReport.sections.map((section) => span('mwb-chip', { key: section.tag }, section.tag + ' ' + (section.scheme || '—')))),
+          ]),
+        ]),
+        qc === null
+          ? div('mwb-empty', { key: 'empty' }, '把歌词粘进来跑一次体检：逐行音节、段落音节区间、韵式、模型偏置词、可唱性，给出 0–100 分与逐条修法。')
+          : h(React.Fragment, { key: 'rep' }, [
+            div('mwb-card', { key: 'score' }, [
+              div('mwb-score', { key: 's' }, [
+                span('mwb-score-value', { key: 'v' }, String(qc.score)),
+                span('mwb-badge ' + (qc.verdict === 'ready' ? 'is-ok' : qc.verdict === 'revise' ? 'is-warn' : 'is-block'), { key: 'b' }, qc.verdict === 'ready' ? '可生成' : qc.verdict === 'revise' ? '建议修改' : '需要重写'),
+                span('mwb-note', { key: 'm' }, qc.stats.lines + ' 行 · ' + qc.stats.words + '/' + qc.stats.wordLimit + ' 词 · 平均 ' + qc.stats.averageSyllables + ' 音节/行'),
+              ]),
+            ]),
+            div('mwb-card', { key: 'sections' }, [
+              div('mwb-cardtitle', { key: 't' }, '逐段'),
+              div('mwb-scroll', { key: 'scroll' }, h('table', { className: 'mwb-table' }, [
+                h('thead', { key: 'h' }, h('tr', {}, ['段落', '行', '平均音节', '目标', '韵式', '超限行'].map((label) => h('th', { key: label }, label)))),
+                h('tbody', { key: 'b' }, qc.sections.map((section, index) => h('tr', { key: String(index) }, [
+                  h('td', { key: 'tag' }, '[' + section.tag + ']'),
+                  h('td', { key: 'lines', className: 'is-num' }, String(section.lines.length)),
+                  h('td', { key: 'avg', className: 'is-num' }, String(section.average)),
+                  h('td', { key: 'target', className: 'is-num' }, section.target.join('–')),
+                  h('td', { key: 'scheme', className: 'is-num' }, section.rhyme.scheme || '—'),
+                  h('td', { key: 'flag', className: 'is-num' }, String(section.flagged.length)),
+                ]))),
+              ])),
+            ]),
+            div('mwb-card', { key: 'findings' }, [
+              div('mwb-cardtitle', { key: 't' }, '问题（' + String(qc.findings.length) + '）'),
+              qc.findings.length === 0 ? div('mwb-note', { key: 'ok' }, '没有发现问题。') : findingsList(qc.findings.map((entry) => Object.assign({}, entry, { message: entry.where + '：期望 ' + entry.expected + '，实际 ' + entry.actual + '。' + entry.fix })), 'qf'),
+            ]),
+          ]),
+      ])
+
+      const voicePanel = div('mwb-panel', { key: 'voice', role: 'tabpanel', id: 'mwb-panel-voice', 'aria-labelledby': 'mwb-tab-voice' }, [
+        div('mwb-card', { key: 'input' }, [
+          div('mwb-cardtitle', { key: 't' }, '声纹画像（参考人声实测）'),
+          div('mwb-note', { key: 'h' }, '解码前 20 秒做自相关基频、谱质心与谐噪比分析：得到音域、明暗、气声、颤音，并给出提示词片段与建议旋律音域。不是生物识别，也不做声音克隆。'),
+          div('mwb-grid', { key: 'g' }, [
+            field('参考人声路径', inputBox(voicePath, setVoicePath, '一段干声人声，2–20 秒')),
+          ]),
+          div('mwb-row', { key: 'r' }, [
+            button('分析', runVoice, { primary: true, disabled: busy !== '' }),
+            span('mwb-note', { key: 'n' }, '分析成功且已载入项目时会自动存为项目声纹，作曲与提示词都会用它'),
+          ]),
+        ]),
+        voice === null
+          ? div('mwb-empty', { key: 'empty' }, '还没有声纹。上传/指定一段参考人声后分析：它会把「女中音、明亮、略带气声」这类描述从猜测变成测量。')
+          : h(React.Fragment, { key: 'rep' }, [
+            div('mwb-card', { key: 'head' }, [
+              div('mwb-cardtitle', { key: 't' }, String(voice.name || '参考人声')),
+              div('mwb-grid', { key: 'g' }, [
+                div('mwb-kv', { key: 'k1' }, [span('', { key: 'a' }, '中位基频'), span('', { key: 'b' }, String(voice.pitch.medianHz || '—') + ' Hz · ' + String(voice.pitch.medianNote || '—'))]),
+                div('mwb-kv', { key: 'k2' }, [span('', { key: 'a' }, '实测区间'), span('', { key: 'b' }, String(voice.pitch.lowNote || '—') + '–' + String(voice.pitch.highNote || '—'))]),
+                div('mwb-kv', { key: 'k3' }, [span('', { key: 'a' }, '谱质心 / 谐噪比'), span('', { key: 'b' }, String(voice.timbre.centroidHz || '—') + ' Hz · ' + String(voice.timbre.hnrDb || '—') + ' dB')]),
+                div('mwb-kv', { key: 'k4' }, [span('', { key: 'a' }, '有声段'), span('', { key: 'b' }, String(voice.frames && voice.frames.voicedRatio) + '%')]),
+              ]),
+              div('mwb-chiplist', { key: 'chips' }, [
+                span('mwb-chip', { key: 'reg' }, String(voice.profile.register || '—')),
+                span('mwb-chip', { key: 'br' }, String(voice.profile.brightness || '—')),
+                span('mwb-chip', { key: 'bh' }, String(voice.profile.breathiness || '—')),
+                span('mwb-chip', { key: 'vb' }, String(voice.profile.vibrato || '—')),
+                span('mwb-chip', { key: 'st' }, String(voice.profile.stability || '—')),
+                span('mwb-chip', { key: 'mr' }, '旋律音域 ' + String(voice.profile.melodyRangeLabel || '—')),
+              ]),
+            ]),
+            div('mwb-card', { key: 'prompt' }, [
+              div('mwb-cardtitle', { key: 't' }, '可直接粘进风格框的片段'),
+              h('textarea', { key: 'ta', className: 'mwb-textarea', readOnly: true, rows: 2, value: String(voice.profile.promptLine || '') }),
+              div('mwb-row', { key: 'r' }, [
+                button('复制', () => copyText(voice.profile.promptLine || '', setCopyState), { small: true }),
+                copyState !== '' ? span('mwb-status', { key: 'c' }, copyState) : null,
+              ]),
+              div('mwb-note', { key: 'note' }, String(voice.note || '')),
+            ]),
+            voice.findings !== undefined && voice.findings.length > 0
+              ? div('mwb-card', { key: 'find' }, [div('mwb-cardtitle', { key: 't' }, '检查'), findingsList(voice.findings.map((entry) => Object.assign({}, entry, { message: entry.expected + ' / 实际 ' + entry.actual + ' → ' + entry.fix })), 'vf')])
+              : null,
+          ]),
+      ])
+
+      const masterPanel = div('mwb-panel', { key: 'master', role: 'tabpanel', id: 'mwb-panel-master', 'aria-labelledby': 'mwb-tab-master' }, [
+        div('mwb-card', { key: 'input' }, [
+          div('mwb-cardtitle', { key: 't' }, '实测母带（ffmpeg ebur128）'),
+          div('mwb-grid', { key: 'g' }, [
+            field('音频文件路径', inputBox(audioPath, setAudioPath, '下载下来的 take 路径，可相对项目目录')),
+          ]),
+          div('mwb-row', { key: 'r' }, [
+            button('分析', analyze, { primary: true, disabled: busy !== '' }),
+            span('mwb-note', { key: 'h' }, '在 Host 上跑 ffprobe / ffmpeg，输出真实 LUFS-I、LRA 与真峰'),
+          ]),
+        ]),
+        div('mwb-card', { key: 'learn' }, [
+          div('mwb-cardtitle', { key: 't' }, '学律动（从参考音频）'),
+          div('mwb-note', { key: 'h' }, '用上面填的音频文件做谱通量起音检测：估 BPM、测 swing、给每槽位偏移。学到后写进项目，作曲与人性化会用这个 feel。'),
+          div('mwb-row', { key: 'r' }, [
+            button('学律动', learnGroove, { small: true, disabled: busy !== '' }),
+            span('mwb-note', { key: 'n' }, '需要器乐感强、循环稳定的素材；纯噪声会被明确拒绝'),
+          ]),
+          feelReport === null ? null : div('mwb-note', { key: 'out' }, feelReport.ok !== true
+            ? '❌ ' + String(feelReport.error || '未检测到律动')
+            : String(feelReport.bpm) + ' BPM · swing ' + String(feelReport.swing8) + ' · 置信度 ' + String(Math.round((feelReport.confidence || 0) * 100)) + '% · ' + String(feelReport.onsets) + ' 个起音'),
+        ]),
+        audio === null
+          ? div('mwb-empty', { key: 'empty' }, 'AI 直出常在 -9 ~ -7 LUFS。分析一次，就知道要衰减多少 dB、真峰是否已经越线。')
+          : audio.ok !== true
+            ? div('mwb-card', { key: 'err' }, [div('mwb-note is-error', { key: 'e' }, String(audio.error || '分析失败')), audio.hint ? div('mwb-note', { key: 'h' }, '提示：' + String(audio.hint)) : null])
+            : h(React.Fragment, { key: 'rep' }, [
+              div('mwb-card', { key: 'head' }, [
+                div('mwb-cardtitle', { key: 't' }, audio.name),
+                div('mwb-grid', { key: 'g' }, [
+                  div('mwb-kv', { key: 'l' }, [span('', { key: 'a' }, '综合响度'), span('', { key: 'b' }, audio.loudnessMeasured ? String(audio.loudness.integrated) + ' LUFS-I' : '未测到')]),
+                  div('mwb-kv', { key: 'lra' }, [span('', { key: 'a' }, '响度范围'), span('', { key: 'b' }, audio.loudness.lra === null ? '—' : String(audio.loudness.lra) + ' LU')]),
+                  div('mwb-kv', { key: 'tp' }, [span('', { key: 'a' }, '真峰'), span('', { key: 'b' }, audio.loudness.truePeak === null ? '—' : String(audio.loudness.truePeak) + ' dBTP')]),
+                  div('mwb-kv', { key: 'fmt' }, [span('', { key: 'a' }, '格式'), span('', { key: 'b' }, String(audio.format.codec) + ' · ' + String(audio.format.khz) + ' kHz · ' + String(audio.format.channels) + ' ch · ' + String(audio.format.duration))]),
+                ]),
+                audio.loudnessMeasured ? div('mwb-note', { key: 'adv' }, '到 -14 LUFS 参考母带：' + (audio.headline.gainToReference === null ? '—' : (audio.headline.gainToReference <= 0 ? '衰减 ' : '提升 ') + Math.abs(audio.headline.gainToReference) + ' dB')) : null,
+              ]),
+              div('mwb-card', { key: 'platforms' }, [
+                div('mwb-cardtitle', { key: 't' }, '逐平台判定'),
+                div('mwb-scroll', { key: 'scroll' }, h('table', { className: 'mwb-table' }, [
+                  h('thead', { key: 'h' }, h('tr', {}, ['平台', '目标 LUFS', '真峰上限', '增益', '判定'].map((label) => h('th', { key: label }, label)))),
+                  h('tbody', { key: 'b' }, audio.platforms.map((platform) => h('tr', { key: platform.id }, [
+                    h('td', { key: 'l' }, platform.label),
+                    h('td', { key: 'i', className: 'is-num' }, String(platform.integrated)),
+                    h('td', { key: 'tp', className: 'is-num' }, String(platform.truePeakLimit)),
+                    h('td', { key: 'g', className: 'is-num' }, platform.gainDb === null ? '—' : (platform.gainDb > 0 ? '+' : '') + String(platform.gainDb) + ' dB'),
+                    h('td', { key: 'v' }, [span('mwb-badge ' + (platform.verdict === 'ok' ? 'is-ok' : platform.verdict === 'unknown' ? '' : 'is-warn'), { key: 'b' }, platform.verdict), span('mwb-note', { key: 'a' }, ' ' + platform.advice)]),
+                  ]))),
+                ])),
+                div('mwb-note', { key: 'src' }, String(audio.source || '')),
+              ]),
+              audio.findings.length > 0 ? div('mwb-card', { key: 'f' }, [div('mwb-cardtitle', { key: 't' }, '检查'), findingsList(audio.findings.map((entry) => Object.assign({}, entry, { message: entry.expected + ' / 实际 ' + entry.actual + ' → ' + entry.fix })), 'af')]) : null,
+            ]),
+      ])
+
+      const deliverPanel = div('mwb-panel', { key: 'deliver', role: 'tabpanel', id: 'mwb-panel-deliver', 'aria-labelledby': 'mwb-tab-deliver' }, [
+        div('mwb-card', { key: 'notation' }, [
+          div('mwb-cardtitle', { key: 't' }, '记谱（MusicXML / ABC）'),
+          div('mwb-note', { key: 'h' }, '主旋律 + 和弦符号 + 歌词音节，写出 score.musicxml（MuseScore/Dorico 可直接打开）与 score.abc。leadsheet 级：不写连音与多声部。'),
+          div('mwb-row', { key: 'r' }, [
+            button('导出记谱', exportNotation, { small: true, disabled: busy !== '' || current === null }),
+            notationReport === null ? null : span('mwb-note', { key: 'o' }, String(notationReport.measures) + ' 小节 · ' + String(notationReport.notes) + ' 音符 · ' + String(notationReport.chords) + ' 和弦 · ' + String(notationReport.xmlBytes) + ' bytes'
+              + ' · 歌词 ' + String(notationReport.lyricsAligned) + (notationReport.lyricsDropped > 0 ? '（' + String(notationReport.lyricsDropped) + ' 未落位）' : '')),
+          ]),
+        ]),
+        div('mwb-card', { key: 'scoreview' }, [
+          div('mwb-cardtitle', { key: 't' }, '乐谱预览（Verovio）'),
+          div('mwb-note', { key: 'h' }, '把 MusicXML 在本地渲染成 SVG（内置 Verovio wasm，不联网）。生成后可直接看谱，SVG 也能拖进排版软件。'),
+          div('mwb-row', { key: 'r' }, [
+            button('生成乐谱', renderScore, { small: true, disabled: busy !== '' || current === null }),
+            scoreReport === null ? null : span('mwb-note', { key: 'o' }, String(scoreReport.bytes) + ' 字节 · ' + String(scoreReport.pages) + ' 页'),
+          ]),
+          scoreReport === null || scoreReport.dataUri === undefined
+            ? null
+            : scoreImage(scoreReport),
+        ]),
+        div('mwb-card', { key: 'meta' }, [
+          div('mwb-cardtitle', { key: 't' }, '元数据'),
+          div('mwb-grid', { key: 'g1' }, [
+            field('标题', inputBox(deliveryTitle, setDeliveryTitle, spec.title || '')),
+            field('艺人', inputBox(deliveryArtist, setDeliveryArtist, '')),
+            field('ISRC', inputBox(isrc, setIsrc, 'CC-XXX-YY-NNNNN')),
+            field('ISWC', inputBox(iswc, setIswc, 'T 加 10 位')),
+            field('发行日期', inputBox(releaseDate, setReleaseDate, 'YYYY-MM-DD')),
+            field('内容分级', selectBox(explicit, setExplicit, [{ value: '', label: '未填' }, { value: 'false', label: 'Clean' }, { value: 'true', label: 'Explicit' }])),
+          ]),
+        ]),
+        div('mwb-card', { key: 'split' }, [
+          div('mwb-cardtitle', { key: 't' }, '词曲作者与分账（合计需 100%）'),
+          writers.map((entry, index) => div('mwb-grid', { key: 'w' + String(index) }, [
+            field('作者 ' + String(index + 1), inputBox(entry.name, (value) => setWriters((previous) => previous.map((row, rowIndex) => rowIndex === index ? Object.assign({}, row, { name: value }) : row)), '实名')),
+            field('角色', selectBox(entry.role, (value) => setWriters((previous) => previous.map((row, rowIndex) => rowIndex === index ? Object.assign({}, row, { role: value }) : row)), [{ value: 'composer', label: '作曲' }, { value: 'lyricist', label: '作词' }, { value: 'both', label: '词曲' }, { value: 'producer', label: '制作' }])),
+            field('份额 %', inputBox(entry.share, (value) => setWriters((previous) => previous.map((row, rowIndex) => rowIndex === index ? Object.assign({}, row, { share: value }) : row)), '50', { inputMode: 'numeric' })),
+          ])),
+          div('mwb-row', { key: 'r' }, [
+            button('添加作者', () => setWriters((previous) => previous.concat([{ name: '', role: 'composer', share: '0' }])), { small: true }),
+            writers.length > 1 ? button('删除最后一位', () => setWriters((previous) => previous.slice(0, previous.length - 1)), { small: true, ghost: true }) : null,
+            (() => {
+              const sum = writers.reduce((total, entry) => total + (Number(entry.share) || 0), 0)
+              return span('mwb-badge ' + (Math.abs(sum - 100) < 0.01 ? 'is-ok' : 'is-block'), { key: 'sum' }, '合计 ' + String(Math.round(sum * 100) / 100) + '%')
+            })(),
+          ]),
+        ]),
+        div('mwb-card', { key: 'disclosure' }, [
+          div('mwb-cardtitle', { key: 't' }, 'AI 披露与授权'),
+          div('mwb-row', { key: 'r1' }, [
+            check(aiInvolved, setAiInvolved, '这条曲目包含 AI 生成成分'),
+            field('披露标签', selectBox(disclosureLabel, setDisclosureLabel, [{ value: '', label: '未填' }, { value: 'ai-generated', label: 'AI 生成' }, { value: 'ai-assisted', label: 'AI 辅助' }, { value: 'none', label: '无 AI' }])),
+          ]),
+          div('mwb-chiplist', { key: 'dest' }, platformOptions.map((platform) => h('span', { key: platform.id }, check(destinations.includes(platform.id), (value) => setDestinations((previous) => value ? Array.from(new Set(previous.concat([platform.id]))) : previous.filter((entry) => entry !== platform.id)), platform.label)))),
+          check(licenseAcknowledged, setLicenseAcknowledged, '我已阅读并接受生成引擎的授权条款'),
+        ]),
+        div('mwb-card', { key: 'art' }, [
+          div('mwb-cardtitle', { key: 't' }, '封面'),
+          div('mwb-grid', { key: 'g' }, [
+            field('宽 px', inputBox(artWidth, setArtWidth, '3000', { inputMode: 'numeric' })),
+            field('高 px', inputBox(artHeight, setArtHeight, '3000', { inputMode: 'numeric' })),
+            field('格式', selectBox(artFormat, setArtFormat, [{ value: 'jpg', label: 'JPEG' }, { value: 'png', label: 'PNG' }, { value: 'webp', label: 'WebP' }])),
+          ]),
+        ]),
+        div('mwb-card', { key: 'session' }, [
+          div('mwb-cardtitle', { key: 't' }, '分轨 · DAW 工程 · 混音'),
+          div('mwb-note', { key: 'h' }, '按当前作曲生成每条乐器一个 MIDI 分轨、一个 REAPER 工程（含 tempo/拍号与段落 marker），以及按曲风与方言定制的总线处理与目标电平。'),
+          div('mwb-row', { key: 'r' }, [
+            button('导出分轨', writeStems, { small: true, disabled: busy !== '' || current === null }),
+            button('生成 REAPER 工程', writeRpp, { small: true, disabled: busy !== '' || current === null }),
+            button('混音方案', loadMix, { small: true, disabled: busy !== '' || current === null }),
+            button('渲染 WAV', renderAudio, { small: true, disabled: busy !== '' || current === null }),
+          ]),
+          div('mwb-row', { key: 'r2' }, [
+            button('相位检测', () => runMixExtra('phase'), { small: true, disabled: busy !== '' || current === null }),
+            button('增益建议', () => runMixExtra('gains'), { small: true, disabled: busy !== '' || current === null }),
+            button('两遍母带', () => runMixExtra('master'), { small: true, disabled: busy !== '' || current === null }),
+          ]),
+          mixExtra === null ? null : div('mwb-note', { key: 'extra' }, mixExtra.topic === 'phase'
+            ? '相位：' + (mixExtra.result.stems || []).map((stem) => stem.id + ' ' + stem.correlation).join(' · ') + ' ｜ 低频 ' + String(mixExtra.result.lowEnd && mixExtra.result.lowEnd.verdict)
+            : mixExtra.topic === 'gains'
+              ? '增益：' + (mixExtra.result.stems || []).map((stem) => stem.id + ' ' + (stem.gainDb > 0 ? '+' : '') + stem.gainDb + 'dB').join(' · ')
+              : '母带：' + String(mixExtra.result.master.file) + (mixExtra.result.master.after ? ' · 实测 ' + String(mixExtra.result.master.after.integrated) + ' LUFS / ' + String(mixExtra.result.master.after.truePeak) + ' dBTP' : '')),
+          renderInfo === null ? null : div('mwb-note', { key: 'render' },
+            '渲染：`' + String(renderInfo.mix.file) + '` · ' + String(renderInfo.seconds) + 's · 峰值目标 -1 dB'
+            + (renderInfo.measurement ? ' · 实测 ' + String(renderInfo.measurement.integrated) + ' LUFS / ' + String(renderInfo.measurement.truePeak) + ' dBTP' : '')),
+          sessionInfo === null ? null : div('mwb-note', { key: 'out' }, sessionInfo.kind === 'rpp'
+            ? 'REAPER 工程：' + String(sessionInfo.result.rpp.file) + ' · ' + String(sessionInfo.result.rpp.tracks) + ' 轨 · ' + String(sessionInfo.result.rpp.markers) + ' markers'
+            : '分轨：' + (sessionInfo.result.files || []).map((file) => file.name.split('/').pop()).join(', ')),
+          mixBus === null ? null : h(React.Fragment, { key: 'mix' }, [
+            div('mwb-scroll', { key: 'scroll' }, h('table', { className: 'mwb-table' }, [
+              h('thead', { key: 'h' }, h('tr', {}, ['总线', '目标峰值', '目标短时', '处理'].map((label) => h('th', { key: label }, label)))),
+              h('tbody', { key: 'b' }, (mixBus.buses || []).map((bus) => h('tr', { key: bus.id }, [
+                h('td', { key: 'l' }, bus.label),
+                h('td', { key: 'p', className: 'is-num' }, String(bus.targets.peakDb) + ' dBFS'),
+                h('td', { key: 's', className: 'is-num' }, String(bus.targets.shortTermLufs) + ' LUFS'),
+                h('td', { key: 'd' }, (bus.processing || []).join('；')),
+              ]))),
+            ])),
+            div('mwb-note', { key: 'master' }, '母带：' + (mixBus.master ? String(mixBus.master.targetLufs) + ' LUFS-I / ' + String(mixBus.master.truePeakDb) + ' dBTP' : '—') + (mixBus.notes && mixBus.notes.length > 0 ? ' · ' + mixBus.notes.join(' ') : '')),
+          ]),
+        ]),
+        div('mwb-row', { key: 'go' }, [
+          button('过交付闸门', checkGate, { primary: true, disabled: busy !== '' || current === null }),
+          current === null ? span('mwb-note', { key: 'h' }, '先建立蓝图') : null,
+        ]),
+        gate === null
+          ? null
+          : div('mwb-card', { key: 'gate' }, [
+            div('mwb-cardtitle', { key: 't' }, '闸门结果 · ' + (gate.verdict === 'ready' ? '可提交' : gate.verdict === 'review' ? '需复核' : '被阻塞')),
+            div('mwb-row', { key: 'r' }, [
+              span('mwb-badge ' + (gate.verdict === 'ready' ? 'is-ok' : gate.verdict === 'review' ? 'is-warn' : 'is-block'), { key: 'v' }, gate.verdict),
+              span('mwb-note', { key: 'c' }, '阻塞 ' + gate.counts.block + ' · 警告 ' + gate.counts.warning + ' · 提示 ' + gate.counts.info),
+            ]),
+            div('mwb-chiplist', { key: 'checklist' }, gate.checklist.map((item) => span('mwb-chip', { key: item.id }, (item.done ? '✓ ' : '✗ ') + item.label))),
+            findingsList(gate.findings.map((entry) => Object.assign({}, entry, { message: entry.where + '：期望 ' + entry.expected + '，实际 ' + entry.actual + '。' + entry.fix })), 'gf'),
+          ]),
+      ])
+
+      const takesPanel = div('mwb-panel', { key: 'takes', role: 'tabpanel', id: 'mwb-panel-takes', 'aria-labelledby': 'mwb-tab-takes' }, [
+        div('mwb-card', { key: 'add' }, [
+          div('mwb-cardtitle', { key: 't' }, '记录一次生成'),
+          div('mwb-grid', { key: 'g' }, [
+            field('引擎', selectBox(engine, setEngine, engineOptions.length > 0 ? engineOptions : [{ value: 'suno-v5.5', label: 'Suno v5.5' }])),
+            field('模型', inputBox(takeModel, setTakeModel, 'v5.5 / custom model')),
+            field('Seed', inputBox(takeSeed, setTakeSeed, '可留空', { inputMode: 'numeric' })),
+            field('音频路径', inputBox(takeAudio, setTakeAudio, '该 take 的文件路径')),
+          ]),
+          field('备注', inputBox(takeNote, setTakeNote, '这次改了什么')),
+          div('mwb-row', { key: 'r' }, [button('记录 take', addTake, { primary: true, disabled: busy !== '' || current === null })]),
+        ]),
+        div('mwb-card', { key: 'list' }, [
+          div('mwb-cardtitle', { key: 't' }, 'Take 谱系（' + String(takes.length) + '）'),
+          takes.length === 0
+            ? div('mwb-note', { key: 'e' }, '还没有 take。每生成一版就记一条：引擎、seed、提示词 hash、音频路径，之后才复现得出来。')
+            : div('mwb-scroll', { key: 'scroll' }, h('table', { className: 'mwb-table' }, [
+              h('thead', { key: 'h' }, h('tr', {}, ['id', '引擎', '模型', 'seed', '音频', '备注'].map((label) => h('th', { key: label }, label)))),
+              h('tbody', { key: 'b' }, takes.map((take) => h('tr', { key: take.id }, [
+                h('td', { key: 'id', className: 'is-num' }, take.id),
+                h('td', { key: 'e' }, take.engine),
+                h('td', { key: 'm' }, take.model || '—'),
+                h('td', { key: 's', className: 'is-num' }, take.seed === null ? '—' : String(take.seed)),
+                h('td', { key: 'a' }, take.audioPath || '—'),
+                h('td', { key: 'n' }, take.note || '—'),
+              ]))),
+            ])),
+        ]),
+        div('mwb-card', { key: 'export' }, [
+          div('mwb-cardtitle', { key: 't' }, '导出交付包'),
+          div('mwb-row', { key: 'r' }, [
+            button('导出', doExport, { primary: true, disabled: busy !== '' || current === null }),
+            span('mwb-note', { key: 'h' }, 'plan.md · prompts/<engine>.md · lyrics.txt · lyrics-qc.md · structure.mid · energy.svg · project.json'),
+          ]),
+          exported === null ? null : div('mwb-card', { key: 'out' }, [
+            div('mwb-kv', { key: 'dir' }, [span('', { key: 'a' }, '目录'), span('', { key: 'b' }, String(exported.dir || ''))]),
+            h('ul', { key: 'files', className: 'mwb-findings' }, (exported.files || []).map((file, index) => h('li', { key: String(index), className: 'mwb-finding' }, [span('mwb-chip', { key: 'n' }, file.name), span('mwb-note', { key: 'b' }, String(file.bytes) + ' bytes')]))),
+          ]),
+        ]),
+      ])
+
+      const intakeQuestion = intakeState === null || intakeState.question === undefined ? null : intakeState.question
+      const intakePair = intakeState === null || intakeState.left === undefined ? null : intakeState
+      const intakeResult = intakeState === null || intakeState.readback === undefined ? null : intakeState
+
+      const intakePanel = div('mwb-panel', { key: 'intake-panel', role: 'tabpanel', id: 'mwb-panel-intake', 'aria-labelledby': 'mwb-tab-intake' }, [
+        div('mwb-card', { key: 'start' }, [
+          div('mwb-cardtitle', { key: 't' }, '创作会话'),
+          div('mwb-note', { key: 'h', 'aria-live': 'polite' }, '像聊天一样把需求说清楚：哼一段、丢几个词，或者只做几道选择题。每题都会说明为什么问，随时可以跳过直接生成。'),
+          div('mwb-row', { key: 'r' }, [
+            button(intakeState === null ? '开始会话' : '重新开始', startIntake, { primary: intakeState === null, small: true, disabled: busy !== '' }),
+            button('试听 A/B', sampleIntake, { small: true, disabled: busy !== '' || intakeState === null }),
+            button('收口生成参数', finalizeIntake, { small: true, disabled: busy !== '' || intakeState === null }),
+          ]),
+          intakeState === null || intakeState.id === undefined ? null : span('mwb-note', { key: 'id' }, '会话 ' + String(intakeState.id) + ' · 阶段 ' + String(intakeState.stage || 'intake')),
+        ]),
+        intakeQuestion === null ? null : div('mwb-card', { key: 'q' }, [
+          div('mwb-cardtitle', { key: 't' }, '为什么问这个'),
+          div('mwb-note', { key: 'w' }, String(intakeQuestion.why)),
+          div('mwb-row', { key: 'o', role: 'group', 'aria-label': '第 ' + String(intakeQuestion.id) + ' 题选项' }, (intakeQuestion.options || []).map((option) => button(option.label, () => answerIntake(intakeQuestion.id, option.value), { small: true, disabled: busy !== '' }))),
+        ]),
+        intakePair === null ? null : div('mwb-card', { key: 'ab' }, [
+          div('mwb-cardtitle', { key: 't' }, '试听比较 · 第 ' + String(intakePair.round) + ' 轮'),
+          div('mwb-row', { key: 'a', role: 'group', 'aria-label': 'A/B 试听选择' }, [
+            button('A：' + String(intakePair.left.label) + '（亮度 ' + String(intakePair.left.brightness) + '）', () => chooseIntake('left'), { small: true, disabled: busy !== '' }),
+            button('B：' + String(intakePair.right.label) + '（亮度 ' + String(intakePair.right.brightness) + '）', () => chooseIntake('right'), { small: true, disabled: busy !== '' }),
+            button('都不像', () => chooseIntake('neither'), { small: true, disabled: busy !== '' }),
+          ]),
+          div('mwb-note', { key: 'n' }, String(intakePair.note || '')),
+          intakePair.audio === undefined ? null : div('mwb-note', { key: 'au' }, 'A 音频：' + String(intakePair.audio.left && intakePair.audio.left.file ? intakePair.audio.left.file : '渲染失败') + ' · B 音频：' + String(intakePair.audio.right && intakePair.audio.right.file ? intakePair.audio.right.file : '渲染失败')),
+        ]),
+        intakeResult === null ? null : div('mwb-card', { key: 'fin' }, [
+          div('mwb-cardtitle', { key: 't' }, '我理解你要的是'),
+          div('mwb-note', { key: 'r' }, String(intakeResult.readback)),
+          div('mwb-row', { key: 'go' }, [
+            button('按这个生成', () => run('compose', Object.assign({ slug: current === null ? undefined : current.slug }, intakeResult.composeArgs || {}), '生成').then((result) => { if (result.ok === true) setComposition(result.composition) }), { primary: true, small: true, disabled: busy !== '' || current === null }),
+            span('mwb-note', { key: 'm' }, (intakeResult.missing || []).length === 0 ? '所有槽位都有明确来源' : '用了默认值的槽位：' + (intakeResult.missing || []).join('、')),
+          ]),
+        ]),
+        intakeState === null || intakeState.session === undefined ? null : div('mwb-card', { key: 'log' }, [
+          div('mwb-cardtitle', { key: 't' }, '会话日志（可回放）'),
+          h('ul', { key: 'l', className: 'mwb-findings' }, (intakeState.session.log || []).slice(-8).map((entry, index) => h('li', { key: 'l' + index }, String(entry.kind) + '：' + String(entry.detail)))),
+        ]),
+      ])
+
+      const panels = { intake: intakePanel, plan: planPanel, compose: composePanel, prompt: promptPanel, lyrics: lyricPanel, voice: voicePanel, master: masterPanel, deliver: deliverPanel, takes: takesPanel }
+
+      // ---- 录音棚工作台外壳：走带 / 导航 / 轨道 / 段落时间轴 ----
+      const shellSpec = current !== null && current.plan !== undefined ? current.plan.spec || {} : {}
+      const sectionList = current !== null && current.plan !== undefined && Array.isArray(current.plan.sections) ? current.plan.sections : []
+      const totalBars = sectionList.reduce((sum, section) => sum + (Number(section.bars) || 0), 0)
+      const transportReadouts = [
+        ['BPM', current === null ? '—' : String(current.plan.bpm === undefined ? (shellSpec.bpm || '—') : current.plan.bpm)],
+        ['KEY', current === null ? '—' : String(current.plan.key === undefined ? (shellSpec.key || '—') : current.plan.key)],
+        ['METER', current === null ? '—' : String((current.plan.meter && current.plan.meter.id) || shellSpec.meter || '4/4')],
+        ['BARS', totalBars === 0 ? '—' : String(totalBars)],
+      ]
+      const transport = div('mwb-transport', { key: 'transport' }, [
+        h('button', { key: 'play', type: 'button', className: 'mwb-play', 'aria-label': '走带（示意，不播放音频）', title: '走带（示意）' }, '▶'),
+        div('', { key: 'nm' }, [
+          div('mwb-transport-name', { key: 'n' }, current === null ? '未打开工程' : String(current.plan.title || current.slug)),
+          div('mwb-transport-sub', { key: 's' }, current === null ? '先生成蓝图' : String(current.slug) + ' · ' + String(shellSpec.genreLabel || shellSpec.genreId || 'pop')),
+        ]),
+        ...transportReadouts.map(([label, value]) => div('mwb-readout', { key: 'r-' + label }, [
+          span('mwb-readout-label', { key: 'l' }, label),
+          span('mwb-readout-value', { key: 'v' }, value),
+        ])),
+        div('mwb-row', { key: 'act' }, [toolbar]),
+      ])
+
+      const nav = h('nav', { key: 'nav', className: 'mwb-nav', role: 'tablist', 'aria-label': '工作台分区' }, tabs.map((entry) =>
+        h('button', {
+          key: entry.id,
+          type: 'button',
+          role: 'tab',
+          id: 'mwb-tab-' + entry.id,
+          'aria-selected': tab === entry.id ? 'true' : 'false',
+          'aria-controls': 'mwb-panel-' + entry.id,
+          className: 'mwb-navitem',
+          onClick: () => setTab(entry.id),
+        }, [span('mwb-navdot', { key: 'd' }), entry.label])))
+
+      const trackRows = composition === null || composition.patches === undefined
+        ? []
+        : Object.entries(composition.patches).map(([stem, patchId], index) => {
+          const patch = catalog !== null && Array.isArray(catalog.patches) ? catalog.patches.find((entry) => entry.id === patchId) : null
+          const level = 30 + ((index * 17) % 55)
+          return div('mwb-track', { key: 'tr-' + stem }, [
+            div('mwb-track-head', { key: 'h' }, [
+              span('', { key: 'n' }, String(stem)),
+              span('mwb-track-patch', { key: 'p' }, patch === null ? String(patchId) : String(patch.label || patchId)),
+            ]),
+            div('mwb-meter', { key: 'm', role: 'img', 'aria-label': String(stem) + ' 电平示意 ' + String(level) + '%' }, [
+              div('mwb-meter-fill', { key: 'f', style: { width: String(level) + '%' } }),
+            ]),
+          ])
+        })
+
+      const rail = div('aside', { key: 'rail', className: 'mwb-rail', 'aria-label': '轨道' }, [
+        div('mwb-rail-title', { key: 't' }, '轨道 · ' + String(trackRows.length)),
+        trackRows.length === 0 ? span('mwb-note', { key: 'e' }, '还没有作曲') : null,
+        ...trackRows,
+      ])
+
+      const timeline = div('div', { key: 'timeline', className: 'mwb-timeline', role: 'list', 'aria-label': '段落时间轴' }, (
+        sectionList.length === 0
+          ? [span('mwb-note', { key: 'empty' }, '还没有段落：生成蓝图后这里会出现 Intro / Verse / Chorus 的时间轴')]
+          : sectionList.map((section, index) => div('mwb-seg' + ((Number(section.energy) || 0) >= 80 ? ' mwb-seg-energy' : ''), { key: 'seg-' + index, role: 'listitem' }, [
+            span('mwb-seg-label', { key: 'l' }, String(section.label || section.kind || '段落')),
+            span('mwb-seg-bars', { key: 'b' }, String(section.bars) + ' 小节'),
+          ]))
+      ))
+
+      return div('mwb-root', {}, [
+        h('style', { key: 'style', dangerouslySetInnerHTML: { __html: CSS_TEXT } }),
+        transport,
+        nav,
+        div('main', { key: 'main', className: 'mwb-main' }, [
+          header,
+        error !== '' ? div('mwb-card', { key: 'error' }, div('mwb-note is-error', { className: 'mwb-note is-error' }, error)) : null,
+        notice !== '' ? div('mwb-card', { key: 'notice' }, div('mwb-note', {}, notice)) : null,
+        catalogError !== '' ? div('mwb-card', { key: 'cerr' }, div('mwb-note is-warn', {}, catalogError)) : null,
+          panels[tab] || planPanel,
+        ]),
+        rail,
+        timeline,
+      ])
+    }
+
+    function MusicIcon() {
+      return h('svg', { viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', 'aria-hidden': 'true' }, [
+        h('path', { key: 'a', d: 'M9 18V6l10-2v12', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        h('circle', { key: 'b', cx: 6.5, cy: 18, r: 2.5, stroke: 'currentColor', strokeWidth: 1.6 }),
+        h('circle', { key: 'c', cx: 16.5, cy: 16, r: 2.5, stroke: 'currentColor', strokeWidth: 1.6 }),
+      ])
+    }
+
+    function apply(ctx) {
+      try {
+        ctx.effect(function () {
+          return ctx.slots.inject('sidebar.panellist', function () {
+            return ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 78, label: function () { return 'Music' } }, MusicIcon)
+          })
+        }, 'ai-music-workbench: sidebar entry')
+      } catch (error) { void error }
+      try {
+        ctx.effect(function () {
+          return ctx.slots.inject('main', function () {
+            return ctx.slots.register({ name: 'main', key: PANEL_ID }, Panel)
+          })
+        }, 'ai-music-workbench: main panel')
+      } catch (error) { void error }
+    }
+
+    return { inject: ['slots'], apply: apply, __internals: {
+        scoreImage, Panel: Panel } }
+  },
+})

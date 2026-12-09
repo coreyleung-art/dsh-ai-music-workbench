@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "project": "",
+  "updatedAt": "2026-11-19T20:44:18.046Z",
+  "systemId": "dsh-plugin-panel",
+  "brand": {
+    "primary": "",
+    "font": "",
+    "logo": ""
+  },
+  "tokens": {
+    "source": "",
+    "prefix": "app",
+    "dark": false
+  },
+  "decisions": [
+    {
+      "at": "2026-11-19T20:10:54.155Z",
+      "title": "会话界面方向：极简问答机",
+      "summary": "design_gate 三个方向中选了 Direction 1（单题单屏、视觉重心在按钮、无气泡/头像）。理由：用户是来把需求说清楚的，不是来聊天的；一次一件事把认知负荷压到最低。参考 Typeform 与系统引导式问答。",
+      "systemId": "dsh-plugin-panel"
+    },
+    {
+      "at": "2026-11-19T20:44:16.322Z",
+      "title": "重新设计方向：录音棚工作台",
+      "summary": "九 tab 横向导航改为：顶部走带（BPM/KEY/METER/BARS/工程名）+ 左侧竖向导航 + 主区 + 右侧轨道列 + 底部段落时间轴；新增 --mwb-* 语义令牌层指向 --dsw-*。拒绝霓虹波形（对比度风险）与纸谱内页（与深色外壳冲突）。",
+      "systemId": "dsh-plugin-panel"
+    }
+  ],
+  "exceptions": [
+    {
+      "at": "2026-11-19T20:10:55.601Z",
+      "rule": "manual.touch-target ≥ 44×44px",
+      "reason": "这是桌面 Web 面板（鼠标、键盘为主），不是移动端触屏界面；把按钮从 36px 抬到 44px 会牺牲一屏可见的信息量。已在 qa-evidence.md 记录。"
+    }
+  ],
+  "reviews": [
+    {
+      "at": "2026-11-19T20:44:18.046Z",
+      "score": 95,
+      "verdict": "warn",
+      "summary": "录音棚工作台外壳：走带/导航/轨道/时间轴四件套到位，token 层建立，字号全部 ≥12px，冒烟 14/14；遗留：320px 未截图、轨道电平与播放键为示意、真机视觉未看。"
+    }
+  ]
+}

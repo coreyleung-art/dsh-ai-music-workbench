@@ -1,0 +1,5 @@
+# AI music workbench bundle patch.
+- insert:
+    - id: ai-music-workbench
+      name: 'dsh-ai-music-workbench'
+      config: {}

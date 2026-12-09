@@ -1,0 +1,69 @@
+{
+  "name": "dsh-ai-music-workbench",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "AI 音乐制作工作台：brief → 制作蓝图 / 引擎提示词 / 歌词体检 / 母带实测 / 交付闸门 / 导出包。",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "lib",
+    "locale/*.json",
+    "data",
+    "tools",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "THIRD-PARTY.md",
+    "PLAN.md",
+    "tests/*.mjs"
+  ],
+  "scripts": {
+    "test": "node --test tests/workbench.test.mjs tests/theory.test.mjs tests/rhythm.test.mjs tests/audio.test.mjs tests/integration.test.mjs tests/critic.test.mjs tests/colour.test.mjs tests/wave3.test.mjs tests/counterpoint.test.mjs tests/wave4.test.mjs tests/cantonese.test.mjs tests/wave6.test.mjs tests/wave6b.test.mjs tests/wave6c.test.mjs tests/persona.test.mjs tests/persona-voice.test.mjs tests/zh.test.mjs tests/cmudict.test.mjs tests/soundfont.test.mjs tests/score.test.mjs tests/library.test.mjs tests/reverse.test.mjs tests/genres-eras.test.mjs tests/intake.test.mjs tests/pitch.test.mjs tests/matchering.test.mjs tests/engine-bridge.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  },
+  "license": "MIT",
+  "author": {
+    "name": "coreyleung"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "music",
+    "composition",
+    "audio",
+    "midi"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/coreyleung-art/dsh-ai-music-workbench.git"
+  },
+  "homepage": "https://github.com/coreyleung-art/dsh-ai-music-workbench#readme",
+  "bugs": {
+    "url": "https://github.com/coreyleung-art/dsh-ai-music-workbench/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.5 <0.3.0",
+    "node": ">=20"
+  }
+}
