@@ -1,0 +1,97 @@
+# 面板版面说明（当前实现 = v0.2.0 基线）
+
+> 这份文档记录"面板长什么样、为什么这样、改的时候怎么改不坏"。
+> 事故背景：曾用脚本按行区间 splice `client.js`，结束锚点匹配到远处，删掉约 250 行（含 `Panel` 头部）。
+> 回滚到 v0.1.0 后重建了下面这些。**任何改动前先读本文档最后一节。**
+
+## 1. 骨架：3 列 × 3 行栅格
+
+```css
+.mwb-root {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 200px;  /* 导航 | 内容 | 侧栏 */
+  grid-template-rows: auto minmax(0, 1fr) auto;      /* 走带 | 主体 | 时间轴 */
+  gap: var(--mwb-gap);
+  padding: 16px 16px 20px;
+  max-width: 1440px; margin: 0 auto;
+}
+```
+
+| 区域 | 类名 | 位置 | 内容 |
+|---|---|---|---|
+| 走带条 | `.mwb-transport` | `grid-column: 1/-1`，第 1 行 | 工程名/副标题、BPM、KEY、METER、BARS 读数、项目下拉、刷新/新建 |
+| 导航 | `.mwb-nav` | 第 2 行，第 1 列 | 9 个分区（蓝图/作曲/歌词·作词/提示词/声纹/母带/交付/会话/版本） |
+| 内容 | `.mwb-main` | 第 2 行，第 2 列 | 标题头 + 错误/提示卡 + 当前分区面板 |
+| 侧栏 | `.mwb-rail` | 第 2 行，第 3 列，宽 200px | **产物**（置顶）+ 轨道列表 |
+| 时间轴 | `.mwb-timeline` | `grid-column: 1/-1`，第 3 行 | 段落段块（Intro/Chorus…小节数） |
+
+DOM 顺序（`return div('mwb-root', {}, [...])`，client.js 约 1511 行）：
+
+```
+style → transport → nav → main[header, error?, notice?, catalogError?, panels[tab]] → rail → timeline
+```
+
+## 2. 令牌：不硬编码颜色
+
+```css
+:root{
+  --mwb-accent:  var(--dsw-alias-brand-primary,   #e0a44a);
+  --mwb-ink:     var(--dsw-alias-label-primary,   #f2efe9);
+  --mwb-ink-2:   var(--dsw-alias-label-secondary, #a8a49c);
+  --mwb-line:    var(--dsw-alias-border-l1,       #2e2b27);
+  --mwb-panel:   var(--dsw-alias-bg-layer-1,      #171614);
+  --mwb-panel-2: var(--dsw-alias-bg-layer-2,      #1e1c19);
+  --mwb-radius:  10px;
+  --mwb-gap:     12px;
+}
+```
+
+- 全部走 `--dsw-alias-*`（DSH 主题变量），回落值只是深色兜底；换主题会自动跟随。
+- 字号：正文 12–13px，读数 14px + `tabular-nums`，标签 12px 大写 + `letter-spacing .08em`。
+- 响应式：`@media (max-width: 900px)` 降为单列；`prefers-reduced-motion` 关闭过渡/动画。
+
+## 3. 交互约定（别改坏这几条）
+
+1. **一键生成卡**在「蓝图」分区最上方（`.mwb-card` + `busyHint`）：
+   按钮文案 `生成一首歌`，跑起来后按钮文案变成当前阶段（`① 生成蓝图` 等），旁边 `正在：…`。
+2. **结论行两态分离**：
+   - 失败 → `.mwb-note.is-error`，文案 `<阶段>失败：<原因>（已完成：…）`
+   - 成功 → `.mwb-note.is-done`，文案 `三步都跑完了：① → ② → ③…`
+   - 结论存 `chainNote` 独立状态，**不能**用 `notice`/`error`，因为它们会被 `run()` 首行的 `setNotice('')`/`setError('')` 清掉。
+3. **产物卡置顶在侧栏**：显示工程真实目录 + `mix.wav` 播放器 + 其他文件 + `刷新产物`；
+   空态时列最近工程按钮（`.mwb-recent-item`），点一下 `openProject(slug)`。
+4. **走带读数取 `shellPlan`**：`current.project.plan` 优先，回退 `current.plan`，再回退 `{}`。
+   绝不能直接写 `current.plan.bpm`（工程文件里 plan 挂在 project 下，直接取会白屏）。
+5. **工程路径三件套**（产物接口要的是"根目录"）：
+   - `projectDirOfCurrent(current, fallback)` → 工程目录
+   - `projectRootOf(current, fallback)` → 根目录（剥掉 `/.music-hub/<slug>`）
+   - `buildArtifactsUrl/buildAudioUrl(slug, root, file)` → 带 `project=` 查询参数
+6. **错误边界** `MwbBoundary` 包住 `Panel`：渲染崩了显示 `面板渲染出错：<消息>` + 堆栈前 900 字，不再白屏。
+
+## 4. 已知丢失、待重建（按优先级）
+
+回滚前做过、回滚后没有的（不要以为是 bug，是没写）：
+
+| 优先 | 功能 | 备注 |
+|---|---|---|
+| P0 | 简单模式（一句话做歌 + 一键产物卡） | 需要 `is-simple` 布局态与极简走带 |
+| P1 | 走带条压缩为一行 + 「工程 ▾」弹层 | 目前走带占两行 |
+| P1 | BPM / KEY / METER 点开就地编辑 | `.mwb-readout is-clickable` + `.mwb-readout-input` |
+| P1 | 步骤条（方向→蓝图→作曲→渲染）+ 点击跳转 | `.mwb-steps` |
+| P2 | 节拍器 / 循环区间 | 走带右侧开关 |
+| P2 | 片段删除、播放条 | 时间轴与 rail |
+| P2 | 录音条（hum/voice） | 声纹分区 |
+
+## 5. 改动规则（事故后立的硬规矩）
+
+1. **禁止按行区间 splice**。只用 `edit` / `apply_patch` 或"唯一锚点字符串替换"。
+2. 脚本替换必须**先断言锚点出现次数 == 1**，否则退出不写文件（`tools/safe-edit.mjs` 已实现）。
+3. 每次改完立刻：
+   ```powershell
+   node --check client.js
+   $env:SEMANTIC_REACT_DIR="C:\Users\LENOVO\Documents\deepseek-harness\default-workspace\connector-hub"
+   node tests/panel.smoke.mjs
+   npm run check      # 语法 + 单测 + 冒烟 + 能力覆盖
+   ```
+4. **绿了就 commit**（一个功能一个提交）。今天的回滚之所以只能退回 v0.1.0，就是因为中途没提交。
+5. 重载插件：`plugin_manager set_plugin(include:ai-music-workbench, false)` → `true`（热重载 401 不可用）。
