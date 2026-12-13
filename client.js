@@ -8,6 +8,9 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'ai-music-workbench'
 
     const CSS_TEXT = [
+  '.mwb-crash{padding:16px;margin:16px;border:1px solid #e06c5a;border-radius:10px;background:#241614;color:#f2efe9}',
+  '.mwb-crash-title{font-size:14px;font-weight:600;color:#e06c5a;margin-bottom:8px}',
+  '.mwb-crash-stack{white-space:pre-wrap;font-size:11px;line-height:1.5;color:#c9c4bb}',
   '.mwb-path{word-break:break-all;font-family:ui-monospace,monospace;font-size:11px;line-height:1.5}',
   '.mwb-artifact-row{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-bottom:1px dashed var(--mwb-line)}',
   '.mwb-artifact-name{font-size:12px}',
@@ -302,6 +305,39 @@ function buildArtifactsUrl(slug, dir) {
 function buildAudioUrl(slug, dir, file) {
   const base = '/music-hub/audio?slug=' + encodeURIComponent(String(slug || '')) + '&file=' + encodeURIComponent(String(file || 'mix.wav'))
   return typeof dir === 'string' && dir !== '' ? base + '&project=' + encodeURIComponent(dir) : base
+}
+
+class MwbBoundary extends React.Component {
+  constructor(props) {
+    super(props)
+    this.state = { error: null }
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error: error }
+  }
+
+  componentDidCatch(error) {
+    try {
+      fetch('/music-hub/log', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ kind: 'render-error', detail: String((error && error.message) || error) }),
+      })
+    } catch { /* 日志失败不影响展示 */ }
+  }
+
+  render() {
+    if (this.state.error !== null) {
+      const message = String((this.state.error && this.state.error.message) || this.state.error)
+      const stack = String((this.state.error && this.state.error.stack) || '').slice(0, 900)
+      return h('div', { className: 'mwb-crash', role: 'alert' }, [
+        h('div', { key: 't', className: 'mwb-crash-title' }, '面板渲染出错：' + message),
+        h('pre', { key: 's', className: 'mwb-crash-stack' }, stack),
+      ])
+    }
+    return this.props.children
+  }
 }
 
     function Panel() {
@@ -1670,7 +1706,8 @@ function buildAudioUrl(slug, dir, file) {
       try {
         ctx.effect(function () {
           return ctx.slots.inject('main', function () {
-            return ctx.slots.register({ name: 'main', key: PANEL_ID }, Panel)
+            const PanelSafe = function PanelSafe(props) { return h(MwbBoundary, {}, h(Panel, props)) }
+            return ctx.slots.register({ name: 'main', key: PANEL_ID }, PanelSafe)
           })
         }, 'ai-music-workbench: main panel')
       } catch (error) { void error }
