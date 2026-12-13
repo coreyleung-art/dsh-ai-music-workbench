@@ -1604,19 +1604,22 @@ class MwbBoundary extends React.Component {
       const panels = { intake: intakePanel, plan: planPanel, compose: composePanel, prompt: promptPanel, lyrics: lyricPanel, voice: voicePanel, master: masterPanel, deliver: deliverPanel, takes: takesPanel }
 
       // ---- 录音棚工作台外壳：走带 / 导航 / 轨道 / 段落时间轴 ----
-      const shellSpec = current !== null && current.plan !== undefined ? current.plan.spec || {} : {}
-      const sectionList = current !== null && current.plan !== undefined && Array.isArray(current.plan.sections) ? current.plan.sections : []
+      const shellPlan = current === null || current === undefined
+        ? {}
+        : (current.project && current.project.plan ? current.project.plan : (current.plan !== undefined && current.plan !== null ? current.plan : {}))
+      const shellSpec = shellPlan.spec || {}
+      const sectionList = Array.isArray(shellPlan.sections) ? shellPlan.sections : []
       const totalBars = sectionList.reduce((sum, section) => sum + (Number(section.bars) || 0), 0)
       const transportReadouts = [
-        ['BPM', current === null ? '—' : String(current.plan.bpm === undefined ? (shellSpec.bpm || '—') : current.plan.bpm)],
-        ['KEY', current === null ? '—' : String(current.plan.key === undefined ? (shellSpec.key || '—') : current.plan.key)],
-        ['METER', current === null ? '—' : String((current.plan.meter && current.plan.meter.id) || shellSpec.meter || '4/4')],
+        ['BPM', current === null ? '—' : String(shellPlan.bpm === undefined || shellPlan.bpm === null ? (shellSpec.bpm === undefined ? '—' : shellSpec.bpm) : shellPlan.bpm)],
+        ['KEY', current === null ? '—' : String(shellPlan.key === undefined || shellPlan.key === null ? (shellSpec.key === undefined ? '—' : shellSpec.key) : shellPlan.key)],
+        ['METER', current === null ? '—' : String((shellPlan.meter && shellPlan.meter.id) || shellSpec.meter || '4/4')],
         ['BARS', totalBars === 0 ? '—' : String(totalBars)],
       ]
       const transport = div('mwb-transport', { key: 'transport' }, [
         h('button', { key: 'play', type: 'button', className: 'mwb-play', 'aria-label': '走带（示意，不播放音频）', title: '走带（示意）' }, '▶'),
         div('', { key: 'nm' }, [
-          div('mwb-transport-name', { key: 'n' }, current === null ? '未打开工程' : String(current.plan.title || current.slug)),
+          div('mwb-transport-name', { key: 'n' }, current === null ? '未打开工程' : String(shellPlan.title || current.slug)),
           div('mwb-transport-sub', { key: 's' }, current === null ? '先生成蓝图' : String(current.slug) + ' · ' + String(shellSpec.genreLabel || shellSpec.genreId || 'pop')),
         ]),
         ...transportReadouts.map(([label, value]) => div('mwb-readout', { key: 'r-' + label }, [
