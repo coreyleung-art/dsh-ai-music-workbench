@@ -45,14 +45,31 @@ const module = captured.factory(fakeRequire)
 const Panel = module.__internals.Panel
 const html = renderToStaticMarkup(React.createElement(Panel))
 
+// 专业模式：注入 localStorage，让面板读到 music-hub:simple = '0'
+let capturedPro = null
+const loaderPro = { load: (spec) => { capturedPro = spec } }
+const runPro = new Function('window', 'require', code)
+runPro({
+  __ModuleLoader__: loaderPro,
+  setTimeout,
+  localStorage: { getItem: () => '0', setItem: () => {} },
+}, fakeRequire)
+const PanelPro = capturedPro.factory(fakeRequire).__internals.Panel
+const htmlPro = renderToStaticMarkup(React.createElement(PanelPro))
+
 const checks = [
   ['module id', captured.id === 'dsh-ai-music-workbench'],
   ['root rendered', html.includes('mwb-root')],
   ['title rendered', html.includes('AI 音乐制作工作台')],
-  ['nine tabs', (html.match(/role="tab"/g) || []).length === 9],
-  ['intake tab exists', html.includes('mwb-tab-intake')],
-  ['first tab selected', html.includes('aria-selected="true"')],
-  ['one-click card exists', html.includes('一键生成') && html.includes('生成一首歌')],
+  ['nine tabs (pro mode)', (htmlPro.match(/role="tab"/g) || []).length === 9],
+  ['intake tab exists (pro mode)', htmlPro.includes('mwb-tab-intake')],
+  ['first tab selected (pro mode)', htmlPro.includes('aria-selected="true"')],
+  ['simple mode by default', html.includes('is-simple') && html.includes('用一句话做一首歌')],
+  ['simple mode hides pro nav', html.includes('aria-label="工作台分区"') === false && htmlPro.includes('aria-label="工作台分区"')],
+  ['mode toggle present', html.includes('专业模式')],
+  ['simple hero button', html.includes('生成一首歌')],
+  ['one-click card exists (pro mode)', htmlPro.includes('一键生成') && htmlPro.includes('生成一首歌')],
+  ['simple draft box', html.includes('mwb-textarea') && html.includes('夜路驾车')],
   ['normalizeProject (if present) tolerates missing plan', (() => {
     const normalize = module.__internals.normalizeProject
     if (typeof normalize !== 'function') return true
@@ -78,6 +95,6 @@ checks.push(['score preview renders an img', imgMarkup.includes('mwb-svg') && im
 checks.push(['score preview has alt text', /<img[^>]*alt="[^"]+"/.test(imgMarkup)])
 checks.push(['score preview is null without data', typeof scoreImage !== 'function' || scoreImage(null) === null])
 // The 会话 tab must expose the guided intake entry points.
-checks.push(['intake panel renders', html.includes('mwb-panel-intake') || html.includes('创作会话')])
+checks.push(['intake panel renders (pro mode)', htmlPro.includes('mwb-panel-intake') || htmlPro.includes('创作会话')])
 for (const [label, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + label)
 if (!checks.every(([, ok]) => ok)) process.exitCode = 1

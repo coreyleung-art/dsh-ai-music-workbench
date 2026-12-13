@@ -17,6 +17,20 @@ window.__ModuleLoader__.load({
   '.mwb-audio.is-artifact{height:32px;width:100%}',
   '.mwb-artifact{display:block;font-size:12px;padding:2px 0;border-bottom:1px dashed var(--mwb-line)}',
   '.mwb-note.is-error{color:#e06c5a;font-weight:600}',
+  '.mwb-root.is-simple{grid-template-columns:minmax(0,1fr) 240px;grid-template-rows:auto minmax(0,1fr)}',
+  '.mwb-root.is-simple .mwb-nav,.mwb-root.is-simple .mwb-timeline{display:none}',
+  '.mwb-simple{display:flex;flex-direction:column;gap:16px}',
+  '.mwb-simple-hero{display:flex;flex-direction:column;gap:10px;padding:20px;border:1px solid var(--mwb-line);border-radius:14px;background:linear-gradient(180deg,var(--mwb-panel-2),var(--mwb-panel))}',
+  '.mwb-simple-title{font-size:20px;font-weight:600;letter-spacing:-.01em}',
+  '.mwb-simple-sub{font-size:13px;color:var(--mwb-ink-2);line-height:1.6}',
+  '.mwb-simple-row{display:flex;align-items:center;gap:12px;margin-top:4px;flex-wrap:wrap}',
+  '.mwb-simple-row button{min-height:40px;padding:0 20px;font-size:14px}',
+  '.mwb-simple-note{font-size:13px;line-height:1.6}',
+  '.mwb-simple-note.is-done{color:#5fbf7f;font-weight:600}',
+  '.mwb-simple-note.is-error{color:#e06c5a;font-weight:600}',
+  '.mwb-simple-empty{font-size:13px;color:var(--mwb-ink-2);padding:12px 0}',
+  '.mwb-simple-file{font-size:13px;font-weight:600;margin-bottom:6px}',
+  '.mwb-root.is-simple .mwb-textarea{min-height:88px;font-size:14px}',
   '.mwb-note.is-done{color:#5fbf7f;font-weight:600}',
   '.mwb-recent{display:flex;flex-direction:column;gap:4px;margin:6px 0}',
   '.mwb-recent-item{appearance:none;border:1px solid var(--mwb-line);background:var(--mwb-panel-2);color:var(--mwb-ink);font:inherit;font-size:12px;padding:6px 8px;border-radius:8px;text-align:left;cursor:pointer}',
@@ -369,6 +383,15 @@ class MwbBoundary extends React.Component {
       const [artifacts, setArtifacts] = useState(null)
       const [autoOpenTried, setAutoOpenTried] = useState(false)
       const [chainNote, setChainNote] = useState('')
+      const [simpleMode, setSimpleMode] = useState(() => {
+        try {
+          const remembered = window.localStorage.getItem('music-hub:simple')
+          if (remembered === '0') return false
+          if (remembered === '1') return true
+        } catch { /* 存储不可用时用默认 */ }
+        return true
+      })
+      const [simpleDraft, setSimpleDraft] = useState('')
 
       const [title, setTitle] = useState('Neon Mile')
       const [artist, setArtist] = useState('')
@@ -487,6 +510,28 @@ class MwbBoundary extends React.Component {
       }, [projectDir, autoOpenTried])
 
       useEffect(() => {
+        try { window.localStorage.setItem('music-hub:simple', simpleMode === true ? '1' : '0') } catch { /* 忽略 */ }
+      }, [simpleMode])
+
+      async function runSimple() {
+        const draft = simpleDraft.trim()
+        if (draft !== '') setBrief(draft)
+        await makeSongNow(draft)
+      }
+
+      function useAsReference() {
+        if (artifacts === null || artifacts.exists !== true) return
+        const list = Array.isArray(artifacts.files) ? artifacts.files : []
+        const file = list.find((entry) => /\.wav$/i.test(String(entry.name)))
+        if (file === undefined) return
+        const dir = String(artifacts.dir || projectDirNow())
+        const separator = dir.includes('\\') ? '\\' : '/'
+        setAudioPath(dir + separator + String(file.name))
+        setTab('master')
+        setChainNote('已把 ' + String(file.name) + ' 设为母带参考，去「母带」分区点实测。')
+      }
+
+      useEffect(() => {
         const value = projectDir.trim()
         if (value === '') return
         try { window.localStorage.setItem('music-hub:project', value) } catch { /* storage may be blocked */ }
@@ -563,9 +608,10 @@ class MwbBoundary extends React.Component {
           .catch(() => { /* 产物读不到不影响主流程 */ })
       }
 
-      async function makeSongNow() {
+      async function makeSongNow(draftArg) {
         if (busy !== '') return
-        const draft = brief.trim() === '' ? '一首能让人安静下来的歌' : brief.trim()
+        const source = typeof draftArg === 'string' && draftArg.trim() !== '' ? draftArg : brief
+        const draft = source.trim() === '' ? '一首能让人安静下来的歌' : source.trim()
         setError('')
         setNotice('')
         const chain = await runSongChain({
@@ -948,6 +994,7 @@ class MwbBoundary extends React.Component {
         ]),
         div('mwb-row', { key: 'r' }, [
           current !== null ? span('mwb-badge', { key: 'slug' }, '`' + current.slug + '`') : span('mwb-status', { key: 'none' }, '未载入项目'),
+          button(simpleMode === true ? '专业模式' : '简单模式', () => setSimpleMode(simpleMode !== true), { small: true, ghost: true }),
           statusLine,
         ]),
       ])
@@ -1647,7 +1694,7 @@ class MwbBoundary extends React.Component {
           span('mwb-readout-label', { key: 'l' }, label),
           span('mwb-readout-value', { key: 'v' }, value),
         ])),
-        div('mwb-row', { key: 'act' }, [toolbar]),
+        simpleMode === true ? null : div('mwb-row', { key: 'act' }, [toolbar]),
       ])
 
       const nav = h('nav', { key: 'nav', className: 'mwb-nav', role: 'tablist', 'aria-label': '工作台分区' }, tabs.map((entry) =>
@@ -1715,19 +1762,47 @@ class MwbBoundary extends React.Component {
           ]))
       ))
 
-      return div('mwb-root', {}, [
+      const simplePanel = div('mwb-panel mwb-simple', { key: 'simple' }, [
+        div('mwb-simple-hero', { key: 'hero' }, [
+          div('mwb-simple-title', { key: 't' }, '用一句话做一首歌'),
+          div('mwb-simple-sub', { key: 's' }, '写下你想要的感觉，一次跑完蓝图 → 作曲 → 渲染，产出可播放的 mix.wav。'),
+          areaBox(simpleDraft, setSimpleDraft, '例如：夜路驾车，霓虹与雨，克制的怀旧，女声，108 BPM', 3),
+          div('mwb-simple-row', { key: 'r' }, [
+            button(busy === '' ? '生成一首歌' : busy, runSimple, { primary: true, disabled: busy !== '' }),
+            span('mwb-note', { key: 'hint' }, busy === '' ? '约 15–25 秒' : '正在：' + busy),
+          ]),
+          chainNote === '' ? null : div('mwb-simple-note is-done', { key: 'done', role: 'status' }, chainNote),
+          error === '' ? null : div('mwb-simple-note is-error', { key: 'err', role: 'alert' }, error),
+        ]),
+        artifacts === null || artifacts.exists !== true
+          ? div('mwb-simple-empty', { key: 'empty' }, '还没有产物：写完上面那句话，点「生成一首歌」。')
+          : div('mwb-card', { key: 'result' }, [
+            div('mwb-cardtitle', { key: 't' }, '产物'),
+            ...(Array.isArray(artifacts.files) ? artifacts.files : []).filter((file) => /\.wav$/i.test(String(file.name))).slice(0, 1).map((file) => div('', { key: 'w-' + String(file.name) }, [
+              div('mwb-simple-file', { key: 'n' }, String(file.name) + ' · ' + String(Math.max(1, Math.round(Number(file.bytes || 0) / 1024))) + 'KB'),
+              h('audio', { key: 'a', className: 'mwb-audio is-artifact', controls: true, preload: 'none', src: buildAudioUrl(current.slug, projectDirNow(), String(file.name)), 'aria-label': '试听 ' + String(file.name) }),
+              div('mwb-row', { key: 'acts' }, [
+                button('设为母带参考', useAsReference, { small: true }),
+                button('去母带', () => setTab('master'), { small: true, ghost: true }),
+                button('去交付', () => setTab('deliver'), { small: true, ghost: true }),
+              ]),
+            ])),
+          ]),
+      ])
+
+      return div(simpleMode === true ? 'mwb-root is-simple' : 'mwb-root', {}, [
         h('style', { key: 'style', dangerouslySetInnerHTML: { __html: CSS_TEXT } }),
         transport,
-        nav,
+        simpleMode === true ? null : nav,
         div('main', { key: 'main', className: 'mwb-main' }, [
           header,
         error !== '' ? div('mwb-card', { key: 'error' }, div('mwb-note is-error', { className: 'mwb-note is-error' }, error)) : null,
         notice !== '' ? div('mwb-card', { key: 'notice' }, div('mwb-note', {}, notice)) : null,
         catalogError !== '' ? div('mwb-card', { key: 'cerr' }, div('mwb-note is-warn', {}, catalogError)) : null,
-          panels[tab] || planPanel,
+          simpleMode === true ? simplePanel : (panels[tab] || planPanel),
         ]),
         rail,
-        timeline,
+        simpleMode === true ? null : timeline,
       ])
     }
 
