@@ -95,3 +95,28 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
    ```
 4. **绿了就 commit**（一个功能一个提交）。今天的回滚之所以只能退回 v0.1.0，就是因为中途没提交。
 5. 重载插件：`plugin_manager set_plugin(include:ai-music-workbench, false)` → `true`（热重载 401 不可用）。
+
+## 6. 改坏了怎么回滚（已验证）
+
+已知可用基线打成了 tag `v0.2.0-panel`（提交 `06f5da0`）。回滚单文件：
+
+```powershell
+cd C:\Users\LENOVO\Documents\deepseek-harness\default-workspace\ai-music-workbench
+git checkout v0.2.0-panel -- client.js
+node --check client.js
+```
+
+整仓回滚：
+
+```powershell
+git status                       # 先确认没有想保留的改动
+git reset --hard v0.2.0-panel
+```
+
+验证 tag 与工作区一致（只允许换行符差异）：
+
+```powershell
+node -e "const{execFileSync}=require('child_process');const fs=require('fs');const c=require('crypto');const a=execFileSync('git',['show','v0.2.0-panel:client.js']);const b=Buffer.from(fs.readFileSync('client.js','utf8').replace(/\r\n/g,'\n'),'utf8');console.log(c.createHash('sha256').update(a).digest('hex')===c.createHash('sha256').update(b).digest('hex')?'一致':'不同')"
+```
+
+本次实测：tag 版 `client.js` 114,248 字节，`node --check` 通过，转 LF 后 sha256 与工作区完全一致。
