@@ -457,6 +457,13 @@ class MwbBoundary extends React.Component {
       useEffect(() => { refreshList() }, [refreshList])
 
       useEffect(() => {
+        try {
+          const remembered = window.localStorage.getItem('music-hub:last')
+          if (typeof remembered === 'string' && remembered.trim() !== '') openProject(remembered.trim())
+        } catch { /* 存储被禁用时忽略 */ }
+      }, [])
+
+      useEffect(() => {
         const value = projectDir.trim()
         if (value === '') return
         try { window.localStorage.setItem('music-hub:project', value) } catch { /* storage may be blocked */ }
@@ -579,6 +586,7 @@ class MwbBoundary extends React.Component {
 
       function openProject(slug) {
         if (slug === '') { setCurrent(null); return }
+        try { window.localStorage.setItem('music-hub:last', String(slug)) } catch { /* 忽略 */ }
         run('get', { slug }, '载入项目').then((result) => {
           if (result.ok === true) setCurrent({ slug: result.slug, project: result.project, file: result.file })
         })
