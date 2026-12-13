@@ -365,6 +365,8 @@ class MwbBoundary extends React.Component {
       const [busy, setBusy] = useState('')
       const [error, setError] = useState('')
       const [notice, setNotice] = useState('')
+      const [artifacts, setArtifacts] = useState(null)
+      const [autoOpenTried, setAutoOpenTried] = useState(false)
 
       const [title, setTitle] = useState('Neon Mile')
       const [artist, setArtist] = useState('')
@@ -548,8 +550,6 @@ class MwbBoundary extends React.Component {
         }
       }, [current])
 
-      const [artifacts, setArtifacts] = useState(null)
-      const [autoOpenTried, setAutoOpenTried] = useState(false)
 
       function projectDirNow() { return projectRootOf(current, projectDir.trim()) }
 
