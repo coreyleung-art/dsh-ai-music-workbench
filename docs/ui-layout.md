@@ -25,6 +25,19 @@
 | 侧栏 | `.mwb-rail` | 第 2 行，第 3 列，宽 200px | **产物**（置顶）+ 轨道列表 |
 | 时间轴 | `.mwb-timeline` | `grid-column: 1/-1`，第 3 行 | 段落段块（Intro/Chorus…小节数） |
 
+### 两种模式
+
+根节点 `className` 二选一：`mwb-root is-simple`（默认）或 `mwb-root`（专业）。
+
+| 模式 | 布局 | 内容 |
+|---|---|---|
+| 简单（默认） | `is-simple`：两列 `minmax(0,1fr) 240px`、两行；隐藏 `.mwb-nav` 与 `.mwb-timeline` | 主区只有 `.mwb-simple`（一句话输入 + 生成按钮 + 结果卡），右栏仍是产物卡 |
+| 专业 | 三列三行（见上表） | 9 个分区的完整工作台 |
+
+切换按钮在 `.mwb-head` 右侧（现在写着「专业模式」/「简单模式」）；
+模式存在 `localStorage['music-hub:simple']`（`'1'`/`'0'`），**在 `useState` 初始化函数里读**，
+所以首屏渲染即是正确模式（放到 `useEffect` 里读会导致首帧闪成简单模式）。
+
 DOM 顺序（`return div('mwb-root', {}, [...])`，client.js 约 1511 行）：
 
 ```
@@ -74,8 +87,8 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
 
 | 优先 | 功能 | 备注 |
 |---|---|---|
-| P0 | 简单模式（一句话做歌 + 一键产物卡） | 需要 `is-simple` 布局态与极简走带 |
-| P1 | 走带条压缩为一行 + 「工程 ▾」弹层 | 目前走带占两行 |
+| ~~P0~~ | ~~简单模式（一句话做歌 + 一键产物卡）~~ | ✅ 已恢复（`v0.3.0-simple`）：`.mwb-simple`、`is-simple`、模式切换 |
+| P1 | 走带条压缩为一行 + 「工程 ▾」弹层 | 简单模式下走带已省略工具栏；专业模式仍占两行 |
 | P1 | BPM / KEY / METER 点开就地编辑 | `.mwb-readout is-clickable` + `.mwb-readout-input` |
 | P1 | 步骤条（方向→蓝图→作曲→渲染）+ 点击跳转 | `.mwb-steps` |
 | P2 | 节拍器 / 循环区间 | 走带右侧开关 |
