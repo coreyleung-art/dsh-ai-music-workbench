@@ -17,6 +17,7 @@ window.__ModuleLoader__.load({
   '.mwb-audio.is-artifact{height:32px;width:100%}',
   '.mwb-artifact{display:block;font-size:12px;padding:2px 0;border-bottom:1px dashed var(--mwb-line)}',
   '.mwb-note.is-error{color:#e06c5a;font-weight:600}',
+  '.mwb-note.is-done{color:#5fbf7f;font-weight:600}',
   '.mwb-recent{display:flex;flex-direction:column;gap:4px;margin:6px 0}',
   '.mwb-recent-item{appearance:none;border:1px solid var(--mwb-line);background:var(--mwb-panel-2);color:var(--mwb-ink);font:inherit;font-size:12px;padding:6px 8px;border-radius:8px;text-align:left;cursor:pointer}',
   '.mwb-recent-item:hover{border-color:var(--mwb-accent)}',
@@ -367,6 +368,7 @@ class MwbBoundary extends React.Component {
       const [notice, setNotice] = useState('')
       const [artifacts, setArtifacts] = useState(null)
       const [autoOpenTried, setAutoOpenTried] = useState(false)
+      const [chainNote, setChainNote] = useState('')
 
       const [title, setTitle] = useState('Neon Mile')
       const [artist, setArtist] = useState('')
@@ -576,10 +578,11 @@ class MwbBoundary extends React.Component {
         })
         setBusy('')
         if (chain.ok !== true) {
+          setChainNote('')
           setError(chain.stage + '失败：' + String(chain.error) + (chain.done.length > 0 ? '（已完成：' + chain.done.join('、') + '）' : ''))
           return
         }
-        setNotice('三步都跑完了：' + chain.done.join(' → ') + '。右栏「产物」应能看到 mix.wav。')
+        setChainNote('三步都跑完了：' + chain.done.join(' → ') + '。右栏「产物」里能看到 mix.wav。')
         refreshList()
         if (chain.slug !== undefined && chain.slug !== '') {
           openProject(chain.slug)
@@ -967,6 +970,7 @@ class MwbBoundary extends React.Component {
             button(busy === '' ? '生成一首歌' : busy, makeSongNow, { primary: true, disabled: busy !== '' }),
             busyHint,
           ]),
+          chainNote === '' ? null : div('mwb-note is-done', { key: 'done', role: 'status' }, chainNote),
           error === '' ? null : div('mwb-note is-error', { key: 'err', role: 'alert' }, error),
           notice === '' ? null : div('mwb-note', { key: 'ok', role: 'status' }, notice),
         ]),
