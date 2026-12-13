@@ -300,6 +300,18 @@ function projectDirOfCurrent(current, fallback) {
   return typeof fallback === 'string' ? fallback : ''
 }
 
+// 产物/音频接口要的是"根目录"，它会自己再拼 .music-hub/<slug>；传工程目录会变成二级路径
+function projectRootOf(current, fallback) {
+  if (current !== null && current !== undefined && typeof current.projectDir === 'string' && current.projectDir !== '') return current.projectDir
+  const own = projectDirOfCurrent(current, '')
+  if (own !== '') {
+    const normalized = own.replace(/\\/g, '/').replace(/\/+/, '/').replace(/\/{2,}/g, '/')
+    const cut = normalized.lastIndexOf('/.music-hub/')
+    if (cut > 0) return normalized.slice(0, cut)
+  }
+  return typeof fallback === 'string' ? fallback : ''
+}
+
 function buildArtifactsUrl(slug, dir) {
   const base = '/music-hub/artifacts?slug=' + encodeURIComponent(String(slug || ''))
   return typeof dir === 'string' && dir !== '' ? base + '&project=' + encodeURIComponent(dir) : base
@@ -534,7 +546,7 @@ class MwbBoundary extends React.Component {
 
       const [artifacts, setArtifacts] = useState(null)
 
-      function projectDirNow() { return projectDirOfCurrent(current, projectDir.trim()) }
+      function projectDirNow() { return projectRootOf(current, projectDir.trim()) }
 
       function loadArtifacts() {
         if (current === null || current === undefined) { setArtifacts(null); return }
@@ -1737,6 +1749,6 @@ class MwbBoundary extends React.Component {
     }
 
     return { inject: ['slots'], apply: apply, __internals: {
-        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
+        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
   },
 })
