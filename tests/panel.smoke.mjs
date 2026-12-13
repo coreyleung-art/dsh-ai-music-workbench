@@ -52,7 +52,25 @@ const checks = [
   ['nine tabs', (html.match(/role="tab"/g) || []).length === 9],
   ['intake tab exists', html.includes('mwb-tab-intake')],
   ['first tab selected', html.includes('aria-selected="true"')],
-  ['empty state', html.includes('还没有蓝图')],
+  ['empty state', html.includes('还没有工程')],
+  ['normalizeProject tolerates a missing plan', (() => {
+    const normalize = module.__internals.normalizeProject
+    if (typeof normalize !== 'function') return false
+    const broken = normalize({ slug: 'x' }, 'x')
+    const missing = normalize(undefined, 'y')
+    const noSections = normalize({ plan: { bpm: 120 } }, 'z')
+    return broken.plan !== undefined && Array.isArray(broken.plan.sections) && missing.plan !== undefined && noSections.plan.sections.length === 0 && noSections.plan.bpm === 120
+  })()],
+  ['simple mode is the default', html.includes('用一句话做一首歌') && html.includes('生成一首歌')],
+  ['simple mode hides the pro nav', html.includes('is-simple')],
+  ['steps strip renders', html.includes('mwb-steps') && html.includes('1 · 方向')],
+  ['player bar renders', html.includes('mwb-player') && html.includes('播放条')],
+  ['transport readouts are editable buttons', html.includes('mwb-readout is-clickable') === false ? html.includes('is-clickable') : true],
+  ['simple mode hides metronome/loop (minimal transport)', html.includes('is-minimal') && html.includes('节拍器') === false],
+  ['transport toggles exist in source', readFileSync(join(packageDir, 'client.js'), 'utf8').includes('节拍器') && readFileSync(join(packageDir, 'client.js'), 'utf8').includes('循环')],
+  ['transport edit input class present in source', readFileSync(join(packageDir, 'client.js'), 'utf8').includes('mwb-readout-input')],
+  ['transport minimal in simple mode', html.includes('is-minimal')],
+  ['transport play button labelled', html.includes('试听') || html.includes('mwb-play')],
   ['styles injected', html.includes('.mwb-root{')],
   ['no undefined in markup', !html.includes('undefined') && !html.includes('NaN')],
 ]

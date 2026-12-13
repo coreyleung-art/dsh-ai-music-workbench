@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "",
-  "updatedAt": "2026-11-19T20:44:18.046Z",
+  "updatedAt": "2026-12-09T17:17:15.770Z",
   "systemId": "dsh-plugin-panel",
   "brand": {
     "primary": "",
@@ -24,6 +24,12 @@
       "at": "2026-11-19T20:44:16.322Z",
       "title": "重新设计方向：录音棚工作台",
       "summary": "九 tab 横向导航改为：顶部走带（BPM/KEY/METER/BARS/工程名）+ 左侧竖向导航 + 主区 + 右侧轨道列 + 底部段落时间轴；新增 --mwb-* 语义令牌层指向 --dsw-*。拒绝霓虹波形（对比度风险）与纸谱内页（与深色外壳冲突）。",
+      "systemId": "dsh-plugin-panel"
+    },
+    {
+      "at": "2026-12-09T17:17:15.770Z",
+      "title": "UX 重设计：流程条 + 空态三卡 + 常驻播放条",
+      "summary": "按 Suno 三区 + Udio 常驻播放器 + ACE-Step-DAW 空态三卡做 UX 重设计：四步流程条（方向/作曲/词与人声/母带交付）、空态三卡（新歌/哼唱导入/模板）、底部常驻播放条；新增 --mwb-* 语义令牌层（来自 design_bridge 的 antd 契约）。",
       "systemId": "dsh-plugin-panel"
     }
   ],

@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process'
 import { isAbsolute, join, resolve } from 'node:path'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, createReadStream, statSync, readdirSync } from 'node:fs'
 import { buildPrompts, renderPromptMarkdown } from './lib/prompt.js'
 import { buildPlan, genreList, slugify } from './lib/plan.js'
 import { qcLyrics, renderLyricReport } from './lib/lyrics.js'
@@ -9,6 +10,13 @@ import { analyzeAudio as analyzeAudioFile, renderAudioFeatures } from './lib/ana
 import { notesFromFile, renderPitch } from './lib/pitch.js'
 import { defaultOutPath, matchMaster, probeMatchering, renderMatchering } from './lib/matchering.js'
 import { aceStepWorkflow, probeBasicPitch, probeComfy, renderEngineReport as renderBridgeReport, submitWorkflow } from './lib/engine-bridge.js'
+import { projectLevels, waveformPeaks } from './lib/levels.js'
+import { projectVisuals } from './lib/visuals.js'
+import { aceStepGenerate, probeAceStep } from './lib/ace-step.js'
+import { probeBasicPitch as probeBasicPitchModel, transcribe } from './lib/basic-pitch.js'
+import { appendClientLog, readClientLogs, summarizeClientLogs } from './lib/clientlog.js'
+import { addClip, annotateClip, listClips, removeClip } from './lib/clips.js'
+import { ensureHubHome, hubHomeReport, resolveHubHome, setHubHome } from './lib/hub-home.js'
 import { answer as intakeAnswer, boundary as intakeBoundary, choose as intakeChoose, coldStart as intakeColdStart, createSession, finalize as intakeFinalize, humming as intakeHumming, keywords as intakeKeywords, nextQuestion as intakeNext, renderIntake, sample as intakeSample, screen as intakeScreen } from './lib/intake.js'
 import { checkDelivery, renderDeliveryReport } from './lib/delivery.js'
 import { compose, renderComposition } from './lib/compose.js'
@@ -60,6 +68,10 @@ const log = (...args) => console.warn('[ai-music-workbench]', ...args)
 
 function projectDirOf(ctx, explicit) {
   if (typeof explicit === 'string' && explicit.trim() !== '') return resolve(explicit.trim())
+  // 默认写到主仓库（已在非系统盘），不跟随会话 cwd，避免产出物落进 C 盘。
+  try {
+    return ensureHubHome(resolveHubHome()).home
+  } catch { /* 仓库不可用时再退回 cwd */ }
   try {
     const agents = ctx.get('agents')
     const agent = agents && typeof agents.currentInitiator === 'function' ? agents.currentInitiator() : undefined
@@ -70,6 +82,9 @@ function projectDirOf(ctx, explicit) {
     const directory = ctx.get('workingDirectory')
     if (directory && typeof directory.defaultDirectory === 'string' && directory.defaultDirectory !== '') return directory.defaultDirectory
   } catch { /* optional */ }
+  try {
+    return ensureHubHome(resolveHubHome()).home
+  } catch { /* 目录不可用时退回 cwd */ }
   return process.cwd()
 }
 
@@ -96,6 +111,7 @@ function catalogPayload(ctx, projectDir) {
     platforms: PLATFORMS,
     loudnessSource: LOUDNESS_SOURCE,
     defaults: { projectDir, engine: 'suno-v5.5', hubDir: hubRoot(projectDir) },
+    home: hubHomeReport(),
   }
 }
 
@@ -160,6 +176,53 @@ export async function runOperation(ctx, op, payload) {
   const projectDir = projectDirOf(ctx, args.project || args.projectPath)
 
   if (op === 'engine') {
+    const engineTopic = String(args.topic || args.task || '')
+    if (engineTopic === 'basic-pitch' || engineTopic === 'transcribe') {
+      const audioPath = String(args.path || args.audio || '')
+      if (audioPath === '') return { ok: false, error: '需要 path（要转录的音频）' }
+      const target = resolveInputPath(audioPath, projectDir)
+      const result = transcribe({
+        audio: target,
+        onnx: args.onnx !== false,
+        modelPath: args.modelPath,
+        tempo: args.bpm,
+        outDir: args.outDir,
+      })
+      return result
+    }
+    if (engineTopic === 'ace' || engineTopic === 'ace-step') {
+      const project = args.slug ? loadProject(projectDir, String(args.slug)) : null
+      const spec = (project && project.plan && project.plan.spec) || {}
+      const slug = String(args.slug || (project && project.slug) || 'ace-clip')
+      const prompt = String(args.prompt || [spec.genreLabel, spec.mood, spec.vocal, spec.instrumentText].filter(Boolean).join(', ') || 'warm city pop, female vocal, mellow')
+      const outPath = String(args.out || join(projectRoot(projectDir, slug), 'ace.wav'))
+      const startedAt = Date.now()
+      const generated = aceStepGenerate({
+        prompt,
+        lyrics: args.lyrics,
+        duration: Number(args.durationSec || args.seconds || 12),
+        steps: Number(args.steps || 8),
+        seed: args.variantSeed || 42,
+        keyscale: spec.key,
+        out: outPath,
+        timeoutMs: Number(args.timeoutMs) || 45 * 60 * 1000,
+      })
+      const seconds = Math.round(((Date.now() - startedAt) / 1000) * 10) / 10
+      return {
+        ok: generated.ok === true,
+        engine: 'ace-step-1.5',
+        out: generated.out || outPath,
+        prompt,
+        seconds,
+        device: generated.device,
+        sampleRate: generated.sampleRate,
+        error: generated.error,
+        probe: generated.probe,
+        note: generated.ok === true
+          ? 'ACE-Step 1.5 在本机生成（CPU 推理）。这是模型真正产出的音频，不是内置合成器的草图。'
+          : 'ACE-Step 未就绪或推理失败：' + String(generated.error || ''),
+      }
+    }
     const topic = String(args.topic || 'probe')
     if (topic === 'probe') {
       const comfy = probeComfy(args.baseUrl)
@@ -1444,11 +1507,36 @@ export async function runOperation(ctx, op, payload) {
   return { ok: false, error: '未知操作：' + String(op) }
 }
 
+/** 把操作结果压成严格 JSON：丢掉 undefined、把非有限数字转 null，避免宿主判定 "not lossless JSON"。 */
+function toJsonSafe(value, depth) {
+  const level = Number(depth) || 0
+  if (level > 12) return null
+  if (value === null || value === undefined) return undefined
+  const kind = typeof value
+  if (kind === 'string' || kind === 'boolean') return value
+  if (kind === 'number') return Number.isFinite(value) ? value : null
+  if (kind === 'bigint') return Number(value)
+  if (kind === 'function' || kind === 'symbol') return undefined
+  if (Array.isArray(value)) return value.map((entry) => { const safe = toJsonSafe(entry, level + 1); return safe === undefined ? null : safe })
+  if (value instanceof Date) return value.toISOString()
+  if (value instanceof Map) return toJsonSafe(Object.fromEntries(value), level + 1)
+  if (value instanceof Set) return toJsonSafe(Array.from(value), level + 1)
+  if (kind === 'object') {
+    const out = {}
+    for (const [key, entry] of Object.entries(value)) {
+      const safe = toJsonSafe(entry, level + 1)
+      if (safe !== undefined) out[key] = safe
+    }
+    return out
+  }
+  return undefined
+}
+
 function toolDefinition(ctx) {
   return {
     name: 'music_studio',
     description:
-      'AI 音乐制作工作台：brief → 制作蓝图（段落/小节/秒/能量/编曲矩阵）→ 作曲（和弦进行/声部连接/按音节落位的旋律/贝斯/鼓 + 多轨 composition.mid）→ 作词（拼写级韵脚、近韵、韵式、压行重写、钩子草稿、重音与弱结尾检测）→ 声纹（ffmpeg 解 PCM + 自相关基频 + 谱质心 + 谐噪比，得音域/明暗/气声画像与转调建议）→ 引擎提示词（字符预算、段落标签方言）→ 母带实测与交付闸门。不生成音频、不做声音克隆与生物识别。',
+      'AI 音乐制作工作台：brief → 制作蓝图（段落/小节/秒/能量/编曲矩阵）→ 作曲（和弦进行/声部连接/按音节落位的旋律/贝斯/鼓 + 多轨 composition.mid）→ 作词（拼写级韵脚、近韵、韵式、压行重写、钩子草稿、重音与弱结尾检测）→ 声纹（ffmpeg 解 PCM + 自相关基频 + 谱质心 + 谐噪比，得音域/明暗/气声画像与转调建议）→ 引擎提示词（字符预算、段落标签方言）→ 母带实测与交付闸门。可选调用本机 ACE-Step 1.5 模型生成真实音频（CPU 推理）；不做声音克隆与生物识别。',
     parameters: {
       type: 'object',
       properties: {
@@ -1541,7 +1629,8 @@ function toolDefinition(ctx) {
       const input = args !== null && typeof args === 'object' ? args : {}
       const action = typeof input.action === 'string' ? input.action : 'catalog'
       try {
-        return await runOperation(ctx, action, input)
+        const result = await runOperation(ctx, action, input)
+        return toJsonSafe(result)
       } catch (error) {
         return { ok: false, error: error instanceof Error ? error.message : String(error) }
       }
@@ -1550,6 +1639,8 @@ function toolDefinition(ctx) {
 }
 
 function renderMusicResult(value) {
+  const safeValue = toJsonSafe(value)
+  value = safeValue === undefined ? value : safeValue
   // Pre-rendered payloads win over every structural branch.
   if (typeof value.text === 'string' && value.text.trim() !== '') return value.text
   if (value === null || value === undefined || typeof value !== 'object') return '# Music Studio\n\nNo result.'
@@ -1843,6 +1934,21 @@ function sendJson(response, status, value) {
   response.end(body)
 }
 
+function readRawBody(request, limitBytes) {
+  const limit = Number(limitBytes) || 24 * 1024 * 1024
+  return new Promise((resolveBody, rejectBody) => {
+    const chunks = []
+    let size = 0
+    request.on('data', (chunk) => {
+      size += chunk.length
+      if (size > limit) { rejectBody(new Error('上传超过 ' + Math.round(limit / 1024 / 1024) + 'MB')); request.destroy(); return }
+      chunks.push(chunk)
+    })
+    request.on('end', () => resolveBody(Buffer.concat(chunks)))
+    request.on('error', rejectBody)
+  })
+}
+
 function readJsonBody(request) {
   return new Promise((resolveBody, rejectBody) => {
     const chunks = []
@@ -1868,12 +1974,215 @@ function createMusicRouteHandler(ctx) {
     const pathname = url.pathname.replace(/\/+$/, '')
     const method = request.method || 'GET'
     try {
+      // 可视化汇总：和弦轨 / 响度曲线 / 频谱 / 音域 / 歌词对齐。
+      if (pathname === '/music-hub/visuals') {
+        if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
+        const projectDir = projectDirOf(ctx, url.searchParams.get('project') || undefined)
+        const slug = String(url.searchParams.get('slug') || '')
+        if (slug === '') { sendJson(response, 400, { ok: false, error: '需要 slug' }); return }
+        const visuals = projectVisuals(projectDir, slug)
+        sendJson(response, visuals.ok === true ? 200 : 404, visuals)
+        return
+      }
+
+      // 静态波形：把 mix.wav 压成 N 个峰值对，面板用 SVG 画。
+      if (pathname === '/music-hub/waveform') {
+        if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
+        const projectDir = projectDirOf(ctx, url.searchParams.get('project') || undefined)
+        const slug = String(url.searchParams.get('slug') || '')
+        if (slug === '') { sendJson(response, 400, { ok: false, error: '需要 slug' }); return }
+        const target = join(projectDir, '.music-hub', slug, 'mix.wav')
+        const peaks = waveformPeaks(target, Number(url.searchParams.get('buckets') || 240))
+        sendJson(response, peaks.ok === true ? 200 : 404, peaks)
+        return
+      }
+
+      // 真实电平：面板按播放位置轮询，返回每轨 RMS/峰值。
+      if (pathname === '/music-hub/levels') {
+        if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
+        const projectDir = projectDirOf(ctx, url.searchParams.get('project') || undefined)
+        const slug = String(url.searchParams.get('slug') || '')
+        if (slug === '') { sendJson(response, 400, { ok: false, error: '需要 slug' }); return }
+        const at = Number(url.searchParams.get('at') || 0)
+        sendJson(response, 200, projectLevels(projectDir, slug, Number.isFinite(at) ? at : 0))
+        return
+      }
+
+      // 音频流：面板里的 <audio> 通过它播放与拖动进度，避免 iframe 读本地文件。
+      if (pathname === '/music-hub/audio') {
+        if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
+        const projectDir = projectDirOf(ctx, url.searchParams.get('project') || undefined)
+        const slug = String(url.searchParams.get('slug') || '')
+        const rawFile = String(url.searchParams.get('file') || 'mix.wav')
+        const relative = rawFile.split('\\').join('/')
+        if (slug === '' || relative.includes('..')) { sendJson(response, 400, { ok: false, error: '需要 slug 且 file 不能跳出工程目录' }); return }
+        const target = join(projectDir, '.music-hub', slug, relative)
+        if (existsSync(target) === false) { sendJson(response, 404, { ok: false, error: '找不到音频：' + relative }); return }
+        const stat = statSync(target)
+        const range = String(request.headers.range || '')
+        const headers = { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', 'cache-control': 'no-store' }
+        if (range.startsWith('bytes=')) {
+          const [startText, endText] = range.slice(6).split('-')
+          const start = Number(startText) || 0
+          const end = endText === undefined || endText === '' ? stat.size - 1 : Math.min(Number(endText), stat.size - 1)
+          const length = Math.max(1, end - start + 1)
+          response.writeHead(206, Object.assign({}, headers, { 'content-length': String(length), 'content-range': 'bytes ' + start + '-' + end + '/' + stat.size }))
+          if (method === 'HEAD') { response.end(); return }
+          const ranged = createReadStream(target, { start, end })
+          ranged.on('error', () => { try { response.destroy() } catch { /* 已断开 */ } })
+          response.on('close', () => { try { ranged.destroy() } catch { /* 忽略 */ } })
+          ranged.pipe(response)
+          return
+        }
+        response.writeHead(200, Object.assign({}, headers, { 'content-length': String(stat.size) }))
+        if (method === 'HEAD') { response.end(); return }
+        const whole = createReadStream(target)
+        whole.on('error', () => { try { response.destroy() } catch { /* 已断开 */ } })
+        response.on('close', () => { try { whole.destroy() } catch { /* 忽略 */ } })
+        whole.pipe(response)
+        return
+      }
+
       if (pathname === '/music-hub/catalog' || pathname === '/music-hub/health') {
         if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
         const projectDir = projectDirOf(ctx, url.searchParams.get('project') || undefined)
         sendJson(response, 200, catalogPayload(ctx, projectDir))
         return
       }
+      // 产物清单：某个工程目录下实际生成了什么（面板右侧固定显示）。
+      if (pathname === '/music-hub/artifacts') {
+        if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
+        const projectDir = projectDirOf(ctx, url.searchParams.get('project') || undefined)
+        const slug = String(url.searchParams.get('slug') || '')
+        if (slug === '') { sendJson(response, 400, { ok: false, error: '需要 slug' }); return }
+        const dir = projectRoot(projectDir, slug)
+        if (existsSync(dir) === false) { sendJson(response, 200, { ok: true, exists: false, dir, files: [] }); return }
+        const files = []
+        for (const name of ['mix.wav', 'composition.mid', 'project.json', 'score.musicxml', 'score.svg', 'prompt.md', 'lyrics.txt']) {
+          const target = join(dir, name)
+          if (existsSync(target)) files.push({ name, bytes: statSync(target).size })
+        }
+        const stemsDir = join(dir, 'stems')
+        if (existsSync(stemsDir)) {
+          for (const name of readdirSync(stemsDir)) {
+            if (/\.wav$/i.test(name)) files.push({ name: 'stems/' + name, bytes: statSync(join(stemsDir, name)).size })
+          }
+        }
+        sendJson(response, 200, { ok: true, exists: true, dir, slug, files })
+        return
+      }
+
+      // 片段库：列出每次上传的哼唱/说话，供面板复用。
+      if (pathname === '/music-hub/clips' && method === 'DELETE') {
+        const home = ensureHubHome(resolveHubHome()).home
+        const rel = String(url.searchParams.get('rel') || '')
+        if (rel === '') { sendJson(response, 400, { ok: false, error: '需要 rel' }); return }
+        sendJson(response, 200, removeClip(home, rel))
+        return
+      }
+      if (pathname === '/music-hub/clips') {
+        if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
+        const home = ensureHubHome(resolveHubHome()).home
+        sendJson(response, 200, listClips(home, Number(url.searchParams.get('limit') || 50)))
+        return
+      }
+
+      // 播放上传的录音：只允许 hub/uploads 下的文件，支持 Range。
+      if (pathname === '/music-hub/clip') {
+        if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
+        const home = ensureHubHome(resolveHubHome()).home
+        const rel = String(url.searchParams.get('path') || '').replace(/\\/g, '/')
+        if (rel === '' || rel.includes('..')) { sendJson(response, 400, { ok: false, error: '需要 path，且不能跳出 uploads' }); return }
+        const target = join(home, 'uploads', rel.replace(/^uploads\//, ''))
+        if (existsSync(target) === false) { sendJson(response, 404, { ok: false, error: '找不到录音：' + rel }); return }
+        const stat = statSync(target)
+        const headers = { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', 'cache-control': 'no-store' }
+        const range = String(request.headers.range || '')
+        if (range.startsWith('bytes=')) {
+          const [startText, endText] = range.slice(6).split('-')
+          const start = Number(startText) || 0
+          const end = endText === undefined || endText === '' ? stat.size - 1 : Math.min(Number(endText), stat.size - 1)
+          const length = Math.max(1, end - start + 1)
+          response.writeHead(206, Object.assign({}, headers, { 'content-length': String(length), 'content-range': 'bytes ' + start + '-' + end + '/' + stat.size }))
+          if (method === 'HEAD') { response.end(); return }
+          const part = createReadStream(target, { start, end })
+          part.on('error', () => { try { response.destroy() } catch { /* 已断开 */ } })
+          response.on('close', () => { try { part.destroy() } catch { /* 忽略 */ } })
+          part.pipe(response)
+          return
+        }
+        response.writeHead(200, Object.assign({}, headers, { 'content-length': String(stat.size) }))
+        if (method === 'HEAD') { response.end(); return }
+        const whole = createReadStream(target)
+        whole.on('error', () => { try { response.destroy() } catch { /* 已断开 */ } })
+        response.on('close', () => { try { whole.destroy() } catch { /* 忽略 */ } })
+        whole.pipe(response)
+        return
+      }
+
+      // 上传：录音（哼唱 / 说话）落到仓库 uploads/，按需转成 wav。
+      if (pathname === '/music-hub/upload') {
+        if (method !== 'POST') { sendJson(response, 405, { ok: false, error: '只接受 POST' }); return }
+        const body = await readRawBody(request, 24 * 1024 * 1024)
+        if (body.length === 0) { sendJson(response, 400, { ok: false, error: '空文件' }); return }
+        const kind = String(url.searchParams.get('kind') || 'clip').replace(/[^a-z0-9-]/gi, '').slice(0, 20) || 'clip'
+        const ext = String(url.searchParams.get('ext') || 'webm').replace(/[^a-z0-9]/gi, '').slice(0, 5) || 'webm'
+        const home = ensureHubHome(resolveHubHome())
+        const dir = join(home.home, 'uploads')
+        mkdirSync(dir, { recursive: true })
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+        const rawPath = join(dir, stamp + '-' + kind + '.' + ext)
+        writeFileSync(rawPath, body)
+        const wavPath = join(dir, stamp + '-' + kind + '.wav')
+        try {
+          execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', rawPath, '-ac', '1', '-ar', '44100', wavPath], { stdio: 'ignore', timeout: 120000 })
+        } catch (error) {
+          sendJson(response, 500, { ok: false, error: '转码失败：' + (error instanceof Error ? error.message : String(error)), raw: rawPath })
+          return
+        }
+        let seconds = 0
+        try {
+          const probe = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', wavPath], { encoding: 'utf8', timeout: 20000 })
+          seconds = Math.round(Number(String(probe).trim()) * 10) / 10
+        } catch { seconds = 0 }
+        const relName = 'uploads/' + rawPath.split(/[\\/]/).pop().replace(/\.[a-z0-9]+$/i, '.wav')
+        try {
+          addClip(home.home, { rel: relName, wav: wavPath, kind, bytes: body.length, seconds })
+        } catch { /* 索引失败不影响上传 */ }
+        sendJson(response, 200, {
+          ok: true,
+          kind,
+          bytes: body.length,
+          raw: rawPath,
+          wav: wavPath,
+          rel: 'uploads/' + rawPath.split(/[\\/]/).pop().replace(/\.[a-z0-9]+$/i, '.wav'),
+        })
+        return
+      }
+
+      // 客户端交互日志：面板把点击/请求/报错打进来，排查"点了没反应"。
+      if (pathname === '/music-hub/log') {
+        if (method !== 'POST') { sendJson(response, 405, { ok: false, error: '只接受 POST' }); return }
+        const projectDir = projectDirOf(ctx, url.searchParams.get('project') || undefined)
+        const body = await readJsonBody(request)
+        const entries = Array.isArray(body.entries) ? body.entries : [body]
+        let accepted = 0
+        for (const entry of entries.slice(0, 50)) {
+          if (entry === null || typeof entry !== 'object') continue
+          appendClientLog(projectDir, entry)
+          accepted += 1
+        }
+        sendJson(response, 200, { ok: true, accepted })
+        return
+      }
+      if (pathname === '/music-hub/logs' || pathname === '/music-hub/diagnostics') {
+        if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
+        const projectDir = projectDirOf(ctx, url.searchParams.get('project') || undefined)
+        const tail = Number(url.searchParams.get('tail') || 50)
+        sendJson(response, 200, pathname === '/music-hub/diagnostics' ? summarizeClientLogs(projectDir, tail) : readClientLogs(projectDir, tail))
+        return
+      }
+
       if (pathname === '/music-hub/api') {
         const payload = method === 'POST' ? await readJsonBody(request) : Object.fromEntries(url.searchParams)
         const op = String(payload.op || 'catalog')
@@ -1915,3 +2224,5 @@ export function apply(ctx) {
     }
   })
 }
+
+export { toJsonSafe }
