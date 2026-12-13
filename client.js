@@ -17,6 +17,9 @@ window.__ModuleLoader__.load({
   '.mwb-audio.is-artifact{height:32px;width:100%}',
   '.mwb-artifact{display:block;font-size:12px;padding:2px 0;border-bottom:1px dashed var(--mwb-line)}',
   '.mwb-note.is-error{color:#e06c5a;font-weight:600}',
+  '.mwb-recent{display:flex;flex-direction:column;gap:4px;margin:6px 0}',
+  '.mwb-recent-item{appearance:none;border:1px solid var(--mwb-line);background:var(--mwb-panel-2);color:var(--mwb-ink);font:inherit;font-size:12px;padding:6px 8px;border-radius:8px;text-align:left;cursor:pointer}',
+  '.mwb-recent-item:hover{border-color:var(--mwb-accent)}',
   ':root{--mwb-accent:var(--dsw-alias-brand-primary,#e0a44a);--mwb-ink:var(--dsw-alias-label-primary,#f2efe9);--mwb-ink-2:var(--dsw-alias-label-secondary,#a8a49c);--mwb-line:var(--dsw-alias-border-l1,#2e2b27);--mwb-panel:var(--dsw-alias-bg-layer-1,#171614);--mwb-panel-2:var(--dsw-alias-bg-layer-2,#1e1c19);--mwb-radius:10px;--mwb-gap:12px}',
   '.mwb-root{display:grid;grid-template-columns:auto minmax(0,1fr) 200px;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--mwb-gap);padding:16px 16px 20px;background:var(--mwb-panel);color:var(--mwb-ink);min-height:100%;max-width:1440px;margin:0 auto;box-sizing:border-box}',
   '.mwb-transport{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:linear-gradient(180deg,var(--mwb-panel-2),var(--mwb-panel))}',
@@ -1654,7 +1657,16 @@ class MwbBoundary extends React.Component {
       const rail = div('aside', { key: 'rail', className: 'mwb-rail', 'aria-label': '产物与轨道' }, [
         div('mwb-rail-title', { key: 'pt' }, '产物'),
         artifacts === null || artifacts.exists !== true
-          ? div('mwb-note', { key: 'pe' }, current === null ? '还没有工程' : '还没有产物：点「生成一首歌」')
+          ? div('', { key: 'pe-block' }, [
+            div('mwb-note', { key: 'pe' }, current === null ? '还没有工程：先点「生成一首歌」，或直接打开一个已有工程' : '这个工程还没有产物：点「生成一首歌」'),
+            current !== null || projects.length === 0 ? null : div('mwb-recent', { key: 'recent' }, projects.slice(0, 3).map((entry) => h('button', {
+              key: 'open-' + String(entry.slug),
+              type: 'button',
+              className: 'mwb-recent-item',
+              title: '打开工程 ' + String(entry.slug),
+              onClick: () => openProject(String(entry.slug)),
+            }, String(entry.slug)))),
+          ])
           : div('', { key: 'pb' }, [
             div('mwb-note mwb-path', { key: 'dir' }, String(artifacts.dir || '')),
             ...(Array.isArray(artifacts.files) ? artifacts.files : []).filter((file) => /\.wav$/i.test(file.name)).slice(0, 3).map((file) => div('mwb-artifact-row', { key: 'ar-' + file.name }, [
