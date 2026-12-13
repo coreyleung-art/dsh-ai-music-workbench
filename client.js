@@ -8,6 +8,12 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'ai-music-workbench'
 
     const CSS_TEXT = [
+  '.mwb-path{word-break:break-all;font-family:ui-monospace,monospace;font-size:11px;line-height:1.5}',
+  '.mwb-artifact-row{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-bottom:1px dashed var(--mwb-line)}',
+  '.mwb-artifact-name{font-size:12px}',
+  '.mwb-audio.is-artifact{height:32px;width:100%}',
+  '.mwb-artifact{display:block;font-size:12px;padding:2px 0;border-bottom:1px dashed var(--mwb-line)}',
+  '.mwb-note.is-error{color:#e06c5a;font-weight:600}',
   ':root{--mwb-accent:var(--dsw-alias-brand-primary,#e0a44a);--mwb-ink:var(--dsw-alias-label-primary,#f2efe9);--mwb-ink-2:var(--dsw-alias-label-secondary,#a8a49c);--mwb-line:var(--dsw-alias-border-l1,#2e2b27);--mwb-panel:var(--dsw-alias-bg-layer-1,#171614);--mwb-panel-2:var(--dsw-alias-bg-layer-2,#1e1c19);--mwb-radius:10px;--mwb-gap:12px}',
   '.mwb-root{display:grid;grid-template-columns:auto minmax(0,1fr) 200px;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--mwb-gap);padding:16px 16px 20px;background:var(--mwb-panel);color:var(--mwb-ink);min-height:100%;max-width:1440px;margin:0 auto;box-sizing:border-box}',
   '.mwb-transport{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:linear-gradient(180deg,var(--mwb-panel-2),var(--mwb-panel))}',
@@ -246,6 +252,58 @@ window.__ModuleLoader__.load({
       window.setTimeout(() => setState(''), 1600)
     }
 
+// ---- 一键生成链路（可注入 api，便于单测） ----
+async function runSongChain(options) {
+  const input = options || {}
+  if (typeof input.api !== 'function') return { ok: false, stage: '初始化', op: 'api', error: '缺少注入的 api', done: [] }
+  const stages = [
+    ['plan', { title: String(input.brief || '').slice(0, 40), brief: String(input.brief || ''), genre: input.genreId }, '① 生成蓝图'],
+    ['compose', {}, '② 写和弦与旋律'],
+    ['mix', { topic: 'render', keepStems: false }, '③ 渲染小样'],
+  ]
+  const done = []
+  let slug = input.slug
+  for (const stage of stages) {
+    const op = stage[0]
+    const payload = stage[1]
+    const label = stage[2]
+    if (typeof input.onStage === 'function') input.onStage(label)
+    const args = Object.assign({}, input.projectArg || {}, payload, slug === undefined || slug === '' ? {} : { slug })
+    let result = null
+    try {
+      result = await input.api(op, args)
+    } catch (error) {
+      return { ok: false, stage: label, op, error: String(error && error.message ? error.message : error), done, slug }
+    }
+    if (result === null || result === undefined || result.ok === false) {
+      return { ok: false, stage: label, op, error: (result && result.error) || (op + ' 失败'), done, slug }
+    }
+    done.push(label)
+    const next = result.slug || (result.project && result.project.slug)
+    if (typeof next === 'string' && next !== '') slug = next
+  }
+  return { ok: true, stage: '完成', slug, done }
+}
+
+function projectDirOfCurrent(current, fallback) {
+  if (current !== null && current !== undefined && typeof current.file === 'string' && current.file !== '') {
+    const normalized = current.file.replace(/\\/g, '/')
+    const cut = normalized.lastIndexOf('/')
+    if (cut > 0) return normalized.slice(0, cut)
+  }
+  return typeof fallback === 'string' ? fallback : ''
+}
+
+function buildArtifactsUrl(slug, dir) {
+  const base = '/music-hub/artifacts?slug=' + encodeURIComponent(String(slug || ''))
+  return typeof dir === 'string' && dir !== '' ? base + '&project=' + encodeURIComponent(dir) : base
+}
+
+function buildAudioUrl(slug, dir, file) {
+  const base = '/music-hub/audio?slug=' + encodeURIComponent(String(slug || '')) + '&file=' + encodeURIComponent(String(file || 'mix.wav'))
+  return typeof dir === 'string' && dir !== '' ? base + '&project=' + encodeURIComponent(dir) : base
+}
+
     function Panel() {
       const [catalog, setCatalog] = useState(null)
       const [catalogError, setCatalogError] = useState('')
@@ -427,6 +485,50 @@ window.__ModuleLoader__.load({
             : [{ name: '', role: 'composer', share: '50' }, { name: '', role: 'lyricist', share: '50' }])
         }
       }, [current])
+
+      const [artifacts, setArtifacts] = useState(null)
+
+      function projectDirNow() { return projectDirOfCurrent(current, projectDir.trim()) }
+
+      function loadArtifacts() {
+        if (current === null || current === undefined) { setArtifacts(null); return }
+        fetch(buildArtifactsUrl(current.slug, projectDirNow()))
+          .then((response) => (response.ok ? response.json() : null))
+          .then((payload) => { if (payload !== null && payload.ok === true) setArtifacts(payload) })
+          .catch(() => { /* 产物读不到不影响主流程 */ })
+      }
+
+      async function makeSongNow() {
+        if (busy !== '') return
+        const draft = brief.trim() === '' ? '一首能让人安静下来的歌' : brief.trim()
+        setError('')
+        setNotice('')
+        const chain = await runSongChain({
+          api,
+          projectArg,
+          brief: draft,
+          genreId,
+          slug: current === null ? undefined : current.slug,
+          onStage: (label) => setBusy(label),
+        })
+        setBusy('')
+        if (chain.ok !== true) {
+          setError(chain.stage + '失败：' + String(chain.error) + (chain.done.length > 0 ? '（已完成：' + chain.done.join('、') + '）' : ''))
+          return
+        }
+        setNotice('三步都跑完了：' + chain.done.join(' → ') + '。右栏「产物」应能看到 mix.wav。')
+        refreshList()
+        if (chain.slug !== undefined && chain.slug !== '') {
+          openProject(chain.slug)
+          setTimeout(() => loadArtifacts(), 800)
+        }
+      }
+
+      useEffect(() => {
+        if (current === null || current === undefined) { setArtifacts(null); return undefined }
+        const timer = setTimeout(() => loadArtifacts(), 250)
+        return () => clearTimeout(timer)
+      }, [current === null ? '' : current.slug])
 
       function run(op, payload, label) {
         setBusy(label || op)
@@ -792,7 +894,19 @@ window.__ModuleLoader__.load({
         ]),
       ])
 
+      const busyHint = span('mwb-note', { key: 'busyhint' }, busy === '' ? '三步全自动' : '正在：' + busy)
       const planPanel = div('mwb-panel', { key: 'plan', role: 'tabpanel', id: 'mwb-panel-plan', 'aria-labelledby': 'mwb-tab-plan' }, [
+        div('mwb-card', { key: 'one-click' }, [
+          div('mwb-cardtitle', { key: 't' }, '一键生成（蓝图 → 作曲 → 渲染）'),
+          div('mwb-note', { key: 'n' }, '按当前 brief 一次跑完三步；哪一步失败会直接说明原因，已完成的步骤也会列出来。'),
+          div('mwb-row', { key: 'r' }, [
+            button(busy === '' ? '生成一首歌' : busy, makeSongNow, { primary: true, disabled: busy !== '' }),
+            busyHint,
+          ]),
+          error === '' ? null : div('mwb-note is-error', { key: 'err', role: 'alert' }, error),
+          notice === '' ? null : div('mwb-note', { key: 'ok', role: 'status' }, notice),
+        ]),
+
         plan === null
           ? null
           : div('mwb-card', { key: 'structure-edit' }, [
@@ -1493,7 +1607,20 @@ window.__ModuleLoader__.load({
           ])
         })
 
-      const rail = div('aside', { key: 'rail', className: 'mwb-rail', 'aria-label': '轨道' }, [
+      const rail = div('aside', { key: 'rail', className: 'mwb-rail', 'aria-label': '产物与轨道' }, [
+        div('mwb-rail-title', { key: 'pt' }, '产物'),
+        artifacts === null || artifacts.exists !== true
+          ? div('mwb-note', { key: 'pe' }, current === null ? '还没有工程' : '还没有产物：点「生成一首歌」')
+          : div('', { key: 'pb' }, [
+            div('mwb-note mwb-path', { key: 'dir' }, String(artifacts.dir || '')),
+            ...(Array.isArray(artifacts.files) ? artifacts.files : []).filter((file) => /\.wav$/i.test(file.name)).slice(0, 3).map((file) => div('mwb-artifact-row', { key: 'ar-' + file.name }, [
+              span('mwb-artifact-name', { key: 'n' }, String(file.name) + ' · ' + String(Math.max(1, Math.round(file.bytes / 1024))) + 'KB'),
+              h('audio', { key: 'a', className: 'mwb-audio is-artifact', controls: true, preload: 'none', src: buildAudioUrl(current.slug, projectDirNow(), String(file.name)), 'aria-label': '试听 ' + String(file.name) }),
+            ])),
+            ...(Array.isArray(artifacts.files) ? artifacts.files : []).filter((file) => /\.wav$/i.test(file.name) === false).slice(0, 4).map((file) => span('mwb-artifact', { key: 'f-' + file.name }, String(file.name) + ' · ' + String(Math.max(1, Math.round(file.bytes / 1024))) + 'KB')),
+          ]),
+        div('mwb-row', { key: 'pr' }, [button('刷新产物', loadArtifacts, { small: true, ghost: true, disabled: current === null })]),
+
         div('mwb-rail-title', { key: 't' }, '轨道 · ' + String(trackRows.length)),
         trackRows.length === 0 ? span('mwb-note', { key: 'e' }, '还没有作曲') : null,
         ...trackRows,
@@ -1550,6 +1677,6 @@ window.__ModuleLoader__.load({
     }
 
     return { inject: ['slots'], apply: apply, __internals: {
-        scoreImage, Panel: Panel } }
+        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
   },
 })
