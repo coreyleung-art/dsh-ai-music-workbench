@@ -472,11 +472,15 @@ class MwbBoundary extends React.Component {
       useEffect(() => { refreshList() }, [refreshList])
 
       useEffect(() => {
+        if (autoOpenTried === true) return
+        if (projectDir.trim() === '') return
+        let remembered = ''
         try {
-          const remembered = window.localStorage.getItem('music-hub:last')
-          if (typeof remembered === 'string' && remembered.trim() !== '') openProject(remembered.trim())
+          remembered = window.localStorage.getItem('music-hub:last') || ''
         } catch { /* 存储被禁用时忽略 */ }
-      }, [])
+        setAutoOpenTried(true)
+        if (remembered.trim() !== '') openProject(remembered.trim())
+      }, [projectDir, autoOpenTried])
 
       useEffect(() => {
         const value = projectDir.trim()
@@ -545,6 +549,7 @@ class MwbBoundary extends React.Component {
       }, [current])
 
       const [artifacts, setArtifacts] = useState(null)
+      const [autoOpenTried, setAutoOpenTried] = useState(false)
 
       function projectDirNow() { return projectRootOf(current, projectDir.trim()) }
 
