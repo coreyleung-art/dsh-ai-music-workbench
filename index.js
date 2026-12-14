@@ -2089,7 +2089,7 @@ function createMusicRouteHandler(ctx) {
       if (pathname === '/music-hub/clips') {
         if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
         const home = ensureHubHome(resolveHubHome()).home
-        sendJson(response, 200, listClips(home, Number(url.searchParams.get('limit') || 50)))
+        sendJson(response, 200, listClips(home, Number(url.searchParams.get('limit') || 50), String(url.searchParams.get('kind') || '')))
         return
       }
 

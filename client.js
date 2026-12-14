@@ -678,7 +678,7 @@ class MwbBoundary extends React.Component {
       }, [simpleMode])
 
       useEffect(() => {
-        fetch('/music-hub/clips?limit=6')
+        fetch('/music-hub/clips?limit=6&kind=hum')
           .then((response) => (response.ok ? response.json() : null))
           .then((payload) => {
             if (payload !== null && payload !== undefined && Array.isArray(payload.clips)) setClips(payload.clips)

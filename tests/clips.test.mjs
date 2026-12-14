@@ -58,3 +58,28 @@ test('annotation attaches recognition results to a clip', () => {
     rmSync(home, { recursive: true, force: true })
   }
 })
+
+test('kind 过滤：只要 hum，且给出过滤前后的总数', () => {
+  const home = makeHome()
+  try {
+    addClip(home, { rel: 'uploads/a.wav', kind: 'hum', seconds: 6, createdAt: '2026-12-13T10:00:00Z' })
+    addClip(home, { rel: 'uploads/b.wav', kind: 'voice', seconds: 8, createdAt: '2026-12-13T11:00:00Z' })
+    addClip(home, { rel: 'uploads/c.wav', kind: 'hum', seconds: 4, createdAt: '2026-12-13T12:00:00Z' })
+
+    const hums = listClips(home, 10, 'hum')
+    assert.equal(hums.ok, true)
+    assert.equal(hums.kind, 'hum')
+    assert.equal(hums.total, 2)
+    assert.equal(hums.all, 3, '过滤前总数仍可查')
+    assert.deepEqual(hums.clips.map((clip) => clip.rel), ['uploads/c.wav', 'uploads/a.wav'])
+
+    const voices = listClips(home, 10, 'voice')
+    assert.equal(voices.total, 1)
+    assert.equal(voices.clips[0].rel, 'uploads/b.wav')
+
+    assert.equal(listClips(home, 10, '').total, 3, '空 kind 不过滤')
+    assert.equal(listClips(home, 10, 'drums').total, 0, '没有该类型就是 0')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
