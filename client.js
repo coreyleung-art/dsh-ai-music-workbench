@@ -660,6 +660,7 @@ class MwbBoundary extends React.Component {
       const wantPlayRef = useRef(false)
       const [humResult, setHumResult] = useState(null)
       const [humAllSections, setHumAllSections] = useState(false)
+      const [aceSec, setAceSec] = useState(30)
       const [level, setLevel] = useState(0)
       const [recSecs, setRecSecs] = useState(0)
       const [selectedFile, setSelectedFile] = useState('')
@@ -828,6 +829,29 @@ class MwbBoundary extends React.Component {
         devices.addEventListener('devicechange', onChange)
         return () => devices.removeEventListener('devicechange', onChange)
       }, [])
+
+      // ACE-Step 真音色：模型生成的是"提示词 + 歌词"的一首歌，不是我们那条 MIDI 旋律
+      function renderAce() {
+        if (current === null) { setError('先有工程：点一次「生成一首歌」，再点 ACE-Step'); return }
+        if (busy !== '') return
+        const seconds = Number(aceSec) || 30
+        const estimate = Math.max(60, Math.round(seconds * 15))
+        setError('')
+        setNotice('')
+        run('mix', {
+          slug: current.slug,
+          topic: 'render',
+          engine: 'ace-step',
+          durationSec: seconds,
+          steps: 8,
+          variantSeed: freshVariantSeed(),
+        }, 'ACE-Step 出成品（约 ' + String(estimate) + ' 秒，别关页面）').then((result) => {
+          if (result.ok !== true) return
+          setNotice('ACE-Step 出成品了：' + String(seconds) + ' 秒 · 推理 ' + String(result.ace && result.ace.seconds ? result.ace.seconds : '?') + ' 秒 · 已另存为 take')
+          loadArtifacts()
+          openProject(current.slug)
+        })
+      }
 
       async function runSimple() {
         const draft = simpleDraft.trim()
@@ -2952,6 +2976,15 @@ class MwbBoundary extends React.Component {
             humResult === null
               ? span('mwb-note', { key: 'h' }, voicePath.trim() === '' ? '录完会自动上传；也可以直接填音频路径' : '已就绪：' + voicePath.trim().split(/[\\/]/).pop())
               : span('mwb-note', { key: 'h2' }, '哼唱识别到 ' + String((humResult.melody || []).length) + ' 个音，平均误差 ' + String(humResult.averageError) + ' 半音'),
+          ]),
+          div('mwb-simple-row', { key: 'ace' }, [
+            span('mwb-note', { key: 'l' }, 'ACE-Step 真音色（CPU 推理，10 秒约 2–3 分钟）：'),
+            selectBox(String(aceSec), (value) => setAceSec(Number(value)), [
+              { value: '15', label: '15 秒' },
+              { value: '30', label: '30 秒' },
+              { value: '60', label: '60 秒' },
+            ]),
+            button('ACE-Step 出成品', renderAce, { small: true, disabled: busy !== '' }),
           ]),
           inputPanel(),
           clipLibrary(),

@@ -128,5 +128,7 @@ checks.push(['recording uses the chosen device (exact)', code.includes('base.dev
 checks.push(['input panel can test the device for 3s', code.includes("'试 3 秒'") && html.includes('试 3 秒')])
 checks.push(['raw signal toggle exists', html.includes('按原始信号录')])
 checks.push(['chosen device is remembered', code.includes("localStorage.setItem('music-hub:input'")])
+checks.push(['ACE-Step entry rendered', html.includes('ACE-Step 出成品') && html.includes('ACE-Step 真音色')])
+checks.push(['ACE-Step duration picker rendered', html.includes('15 秒') || code.includes("label: '15 秒'")])
 for (const [label, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + label)
 if (!checks.every(([, ok]) => ok)) process.exitCode = 1

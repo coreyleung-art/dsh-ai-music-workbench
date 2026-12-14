@@ -956,7 +956,99 @@ export async function runOperation(ctx, op, payload) {
       })
       if (composition.ok !== true) return composition
       const dir = projectRoot(projectDir, found.slug)
-        const rendered = String(args.engine || '') === 'fluidsynth'
+      const wantAce = ['ace-step', 'ace', 'acestep'].includes(String(args.engine || '').toLowerCase())
+      if (wantAce === true) {
+        const probe = probeAceStep()
+        if (probe.available !== true) return { ok: false, error: 'ACE-Step 未就绪：' + probe.notes.join('；'), probe }
+        const sections = Array.isArray(composition.sections) ? composition.sections : []
+        const totalTicks = sections.reduce((sum, section) => sum + (Number(section.ticks) || 0), 0)
+        const songSeconds = Math.round((totalTicks / 480) * (60 / (Number(composition.bpm) || 120)))
+        const requestedSec = Number(args.durationSec || args.seconds || 0)
+        const durationSec = Math.max(8, Math.min(240, requestedSec > 0 ? requestedSec : Math.min(songSeconds || 30, 30)))
+        const prompt = String(args.prompt || [spec.genreLabel || spec.genre, Array.isArray(spec.mood) ? spec.mood.join(' ') : spec.mood, spec.vocal, spec.instrumentText].filter(Boolean).join(', ') || 'warm city pop, female vocal, mellow')
+        const lyrics = typeof args.lyrics === 'string' && args.lyrics.trim() !== '' ? args.lyrics : String(found.project.lyrics || '')
+        const aceSeed = args.variantSeed === undefined || args.variantSeed === null ? (Number(spec.variantSeed) || 42) : Number(args.variantSeed)
+        const aceOut = join(dir, 'ace.wav')
+        const generated = aceStepGenerate({
+          prompt,
+          lyrics,
+          duration: durationSec,
+          steps: Number(args.steps) || 8,
+          seed: aceSeed,
+          keyscale: spec.key,
+          out: aceOut,
+          timeoutMs: Number(args.timeoutMs) || 45 * 60 * 1000,
+        })
+        if (generated.ok !== true) return { ok: false, error: 'ACE-Step 推理失败：' + String(generated.error || ''), probe: generated.probe || probe }
+        copyFileSync(aceOut, join(dir, 'mix.wav'))
+        const measurement = await analyzeAudio(aceOut)
+        let take = null
+        try {
+          const takesDir = join(dir, 'takes')
+          if (existsSync(takesDir) === false) mkdirSync(takesDir, { recursive: true })
+          const usedNumbers = (Array.isArray(found.project.takes) ? found.project.takes : [])
+            .map((entry) => Number(String(entry.id || '').replace(/[^0-9]/g, '')) || 0)
+          const takeId = 'take-' + String(Math.max(0, ...usedNumbers) + 1).padStart(2, '0')
+          const takeRel = 'takes/' + takeId + '.wav'
+          copyFileSync(aceOut, join(dir, takeRel))
+          take = {
+            id: takeId,
+            engine: 'ace-step',
+            model: 'ace-step-1.5',
+            seed: String(aceSeed),
+            audioPath: takeRel,
+            promptHash: '',
+            prompt,
+            note: 'ACE-Step 1.5 生成 · ' + String(durationSec) + ' 秒 · ' + String(Number(args.steps) || 8) + ' 步',
+            keep: false,
+            loudness: measurement.ok === true ? measurement.loudness : null,
+            createdAt: new Date().toISOString(),
+          }
+          found.project.takes = Array.isArray(found.project.takes) ? found.project.takes : []
+          found.project.takes.push(take)
+        } catch { take = null }
+        recordTrace(found.project, {
+          stage: 'render',
+          file: 'mix.wav',
+          engine: 'ace-step',
+          durationSec,
+          steps: Number(args.steps) || 8,
+          seed: aceSeed,
+          seconds: measurement.ok === true ? Math.round(Number(measurement.format.durationSec) || 0) : null,
+          sampleRate: measurement.ok === true ? Number(measurement.format.sampleRate) || null : null,
+          integrated: measurement.ok === true ? measurement.loudness.integrated : null,
+          take: take === null ? null : take.id,
+          prompt,
+        })
+        saveProject(projectDir, found.slug, found.project)
+        return {
+          ok: true,
+          projectDir,
+          slug: found.slug,
+          engine: 'ace-step',
+          ace: {
+            out: aceOut,
+            prompt,
+            durationSec,
+            requestedSec,
+            seconds: generated.seconds,
+            device: generated.device,
+            sampleRate: generated.sampleRate,
+          },
+          render: {
+            engine: 'ace-step',
+            dir,
+            seconds: measurement.ok === true ? Number(measurement.format.durationSec) : null,
+            stems: [],
+            mix: { file: 'mix.wav', path: join(dir, 'mix.wav'), bytes: measurement.ok === true ? measurement.bytes : null, seconds: measurement.ok === true ? Number(measurement.format.durationSec) : null },
+            measurement: measurement.ok === true
+              ? { integrated: measurement.loudness.integrated, truePeak: measurement.loudness.truePeak, duration: measurement.format.duration, sampleRate: measurement.format.sampleRate }
+              : null,
+            note: 'ACE-Step 1.5（CPU 推理）生成的是模型真正产出的音频，不是内置合成器草图；旋律来自提示词与歌词，不是 MIDI 的那条线。',
+          },
+        }
+      }
+      const rendered = String(args.engine || '') === 'fluidsynth'
           ? await renderFluidSynthAudio(composition, dir, { sampleRate: args.sampleRate, keepStems: args.keepStems !== false })
           : renderCompositionAudio(composition, dir, { sampleRate: args.sampleRate, keepStems: args.keepStems !== false })
       if (rendered.ok !== true) return rendered
@@ -1716,7 +1808,7 @@ function toolDefinition(ctx) {
         vocal: { type: 'string', description: 'plan：人声描述' },
         avoid: { type: 'array', items: { type: 'string' }, description: 'plan：排除项（进入 negative prompt）' },
         structure: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'plan：显式结构 [{kind, bars}]' },
-        engine: { type: 'string', description: 'prompt/export：引擎 id，例如 suno-v5.5 / udio-v4 / ace-step-1.5' },
+        engine: { type: 'string', description: 'prompt/export/mix render：引擎 id，例如 suno-v5.5 / udio-v4 / ace-step-1.5；mix render 传 ace-step 会用本机 ACE-Step 出真音频' },
         cues: { type: 'boolean', description: 'prompt：在歌词框里加入每段制作提示' },
         lyrics: { type: 'string', description: 'qc/craft：要处理的歌词；省略则用项目里已保存的' },
         word: { type: 'string', description: 'rhyme：要押韵的词；也可传 line 取行尾词' },
