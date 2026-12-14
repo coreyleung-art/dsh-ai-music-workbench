@@ -1896,7 +1896,7 @@ class MwbBoundary extends React.Component {
         div('main', { key: 'main', className: 'mwb-main' }, [
           header,
         error !== '' ? div('mwb-card', { key: 'error' }, div('mwb-note is-error', { className: 'mwb-note is-error' }, error)) : null,
-        notice !== '' ? div('mwb-card', { key: 'notice' }, div('mwb-note', {}, notice)) : null,
+        notice !== '' && simpleMode !== true ? div('mwb-card', { key: 'notice' }, div('mwb-note', {}, notice)) : null,
         catalogError !== '' ? div('mwb-card', { key: 'cerr' }, div('mwb-note is-warn', {}, catalogError)) : null,
           simpleMode === true ? simplePanel : (panels[tab] || planPanel),
         ]),
