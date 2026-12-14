@@ -749,6 +749,7 @@ class MwbBoundary extends React.Component {
         setComposition(null)
         setCraftReport(null)
         setRhyme(null)
+        setHumResult(null)
         const savedVoice = project && project.voice ? project.voice : null
         setVoice(savedVoice === null ? null : {
           ok: true,
@@ -1920,7 +1921,7 @@ class MwbBoundary extends React.Component {
         setError('')
         run('structure', { slug: current.slug, sections: next }, '删除段落').then((result) => {
           if (result.ok === true) {
-            setNotice('已删除第 ' + String(index + 1) + ' 段')
+            setNotice('已删除第 ' + String(index + 1) + ' 段（和弦与 MIDI 已重写；试听音频要重新渲染才是新的）')
             openProject(current.slug)
           }
         })
@@ -1965,8 +1966,12 @@ class MwbBoundary extends React.Component {
         devices.getUserMedia({ audio: true }).then((stream) => {
           const chunks = []
           const recorder = new MediaRecorder(stream)
+          const autoStop = setTimeout(() => {
+            try { recorder.stop() } catch { /* 忽略 */ }
+          }, 30000)
           recorder.ondataavailable = (event) => { if (event.data && event.data.size > 0) chunks.push(event.data) }
           recorder.onstop = () => {
+            clearTimeout(autoStop)
             stream.getTracks().forEach((track) => { try { track.stop() } catch { /* 忽略 */ } })
             const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
             blob.arrayBuffer()
@@ -2223,12 +2228,12 @@ class MwbBoundary extends React.Component {
         { id: 'compose', label: '作曲', tab: 'compose' },
         { id: 'render', label: '渲染', tab: 'master' },
       ]
-      const stepsStrip = simpleMode === true ? null : div('mwb-steps', { key: 'steps', role: 'list', 'aria-label': '制作进度' }, stepItems.map((item, index) => {
+      const stepsStrip = simpleMode === true ? null : div('mwb-steps', { key: 'steps', role: 'group', 'aria-label': '制作进度' }, stepItems.map((item, index) => {
         const disabled = current === null && item.id !== 'direction'
         return h('button', {
           key: item.id,
           type: 'button',
-          role: 'listitem',
+          'aria-current': tab === item.tab ? 'step' : undefined,
           className: 'mwb-step' + (stepDone[item.id] === true ? ' is-done' : '') + (tab === item.tab ? ' is-current' : ''),
           disabled,
           title: disabled ? '先生成蓝图' : '跳到「' + item.label + '」',

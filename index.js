@@ -531,6 +531,7 @@ export async function runOperation(ctx, op, payload) {
           bassStyle: baseOptions.bassStyle,
           reharm: baseOptions.reharm,
           persona: baseOptions.persona,
+          melodySeed: baseOptions.melodySeed,
         },
         voice: baseOptions.voice,
         qc: found.project.qc,
