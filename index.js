@@ -536,6 +536,8 @@ export async function runOperation(ctx, op, payload) {
       persona: args.persona,
       melodySeed: Array.isArray(args.melodySeed) ? args.melodySeed.map(Number).filter((value) => Number.isFinite(value)) : undefined,
       melodySeedDur: Array.isArray(args.melodySeedDur) ? args.melodySeedDur.map(Number).filter((value) => Number.isFinite(value)) : undefined,
+      double: args.double === true,
+      harmony: args.harmony === true,
       seedSections: args.seedSections === 'vocal' ? 'vocal' : undefined,
     }
     let search = null
@@ -1763,6 +1765,8 @@ function toolDefinition(ctx) {
         out: { type: 'string', description: 'mix master：输出文件路径' },
         melodySeed: { type: 'array', items: { type: 'number' }, description: 'compose：哼唱得到的 MIDI 音高序列，用作主歌旋律种子（会吸附到调内音）' },
         melodySeedDur: { type: 'array', items: { type: 'number' }, description: 'compose：与 melodySeed 等长的每个音时长（秒），用于保留哼唱节奏；省略则按段落等分' },
+        double: { type: 'boolean', description: 'compose：副歌旋律加八度叠奏（同轨高八度，音量 0.74）' },
+        harmony: { type: 'boolean', description: 'compose：副歌加和声音线（调内三度下行，写进 counter 轨）' },
         seedSections: { type: 'string', enum: ['first', 'vocal'], description: 'compose：哼唱种子用在哪些段落。first=只第一段歌唱（默认），vocal=每种歌唱段落各一次，重复段落仍做动机发展' },
         search: { type: ['boolean', 'number'], description: 'compose：候选数（true=8，上限 24），按六轴评分选最优' },
         arrange: { type: 'boolean', description: 'compose：是否加段落边界 fill/transition 与密度预算' },

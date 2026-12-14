@@ -364,6 +364,7 @@ async function runSongChain(options) {
   const seed = Array.isArray(input.melodySeed) ? input.melodySeed.map(Number).filter((value) => Number.isFinite(value)) : []
   const seedDur = Array.isArray(input.melodySeedDur) ? input.melodySeedDur.map(Number) : []
   const composeExtra = Object.assign(
+    { double: input.double !== false, harmony: input.harmony !== false },
     seed.length >= 2
       ? {
         melodySeed: seed,
@@ -661,6 +662,8 @@ class MwbBoundary extends React.Component {
       const [humResult, setHumResult] = useState(null)
       const [humAllSections, setHumAllSections] = useState(false)
       const [aceSec, setAceSec] = useState(30)
+      const [tweakDouble, setTweakDouble] = useState(true)
+      const [tweakHarmony, setTweakHarmony] = useState(true)
       const [level, setLevel] = useState(0)
       const [recSecs, setRecSecs] = useState(0)
       const [selectedFile, setSelectedFile] = useState('')
@@ -1022,6 +1025,8 @@ class MwbBoundary extends React.Component {
           melodySeed: seed,
           melodySeedDur: humDur,
           seedSections: humAllSections === true ? 'vocal' : undefined,
+          double: tweakDouble,
+          harmony: tweakHarmony,
           variantSeed: freshVariantSeed(),
           onStage: (label) => setBusy(label),
         })
@@ -2326,6 +2331,8 @@ class MwbBoundary extends React.Component {
           melodySeed: seed.length >= 2 ? seed : undefined,
           melodySeedDur: seed.length >= 2 && humResult !== null && Array.isArray(humResult.melodyDur) ? humResult.melodyDur.map(Number) : undefined,
           seedSections: seed.length >= 2 && humAllSections === true ? 'vocal' : undefined,
+          double: tweakDouble,
+          harmony: tweakHarmony,
           variantSeed: freshVariantSeed(),
         }, '按微调重作曲').then((result) => {
           if (result.ok !== true) return
@@ -2374,7 +2381,7 @@ class MwbBoundary extends React.Component {
         const seed = melody.map((note) => Number(note && note.midi)).filter((value) => Number.isFinite(value))
         if (seed.length < 2) { setError('哼唱只识别到 ' + String(seed.length) + ' 个音，太短了'); return }
         setError('')
-        run('compose', { slug: current.slug, melodySeed: seed, melodySeedDur: humResult !== null && Array.isArray(humResult.melodyDur) ? humResult.melodyDur : undefined, seedSections: humAllSections === true ? 'vocal' : 'first' }, '照哼唱作曲').then((result) => {
+        run('compose', { slug: current.slug, melodySeed: seed, melodySeedDur: humResult !== null && Array.isArray(humResult.melodyDur) ? humResult.melodyDur : undefined, seedSections: humAllSections === true ? 'vocal' : 'first', double: tweakDouble, harmony: tweakHarmony }, '照哼唱作曲').then((result) => {
           if (result.ok === true) {
             setNotice('主歌旋律已按哼唱重写：' + String(seed.length) + ' 个音')
             openProject(current.slug)
@@ -2853,6 +2860,8 @@ class MwbBoundary extends React.Component {
             ]),
           ]),
           check(tweakSeed, setTweakSeed, '用当前哼唱作旋律种子'),
+          check(tweakDouble, setTweakDouble, '副歌八度叠奏（旋律加高八度层）'),
+          check(tweakHarmony, setTweakHarmony, '副歌和声线（调内三度下行，写进对位轨）'),
           button(busy === '' ? '按这些参数重跑' : busy, rerunWithTweaks, { small: true, primary: true, disabled: busy !== '' }),
         ]),
 
