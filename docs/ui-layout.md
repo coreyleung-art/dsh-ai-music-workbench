@@ -135,6 +135,13 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
     （`major` / `natural-minor` / `dorian` …，**没有 `minor`**，传错会静默回退成 major = 改调）。
     客户端用纯函数 `keyToScaleTonic('F# minor') → {scale:'natural-minor', tonicPc:6}` 从工程 key 推导，
     并把 `tonicPc` 一并传下去；`tests/key-scale.test.mjs` 会校验产物 id 确实在 `SCALES` 里。
+19. **哼唱种子的覆盖范围**：`compose.seedSections`
+    - `first`（默认）：只改写第一个非器乐段落；
+    - `vocal`：**每种歌唱段落各用一次**（Verse 1 / Chorus 1 / Bridge 1 各一条 `compose/melody-seed`），
+      同类型的重复段落（Verse 2 / Chorus 2 / Chorus 3）仍走动机发展，从种子里长出来。
+    面板上对应「副歌也跟随哼唱」勾选框；`tests/melody-seed.test.mjs` 覆盖两种范围。
+20. **节拍器输入防抖**：循环小节是输入框，effect 里用 350ms `setTimeout` 后再建 `Audio`，
+    避免每敲一个字符重启一次音频（会听见"咔"）；清理函数会 `clearTimeout` + `pause` + 清 `src`。
 
 ## 4. 已知丢失、待重建（按优先级）
 
