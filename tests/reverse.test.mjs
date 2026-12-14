@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict'
+import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -23,7 +23,7 @@ function kindFor(patch) {
 test('the patch reference table covers every patch and is cached', () => {
   const first = buildPatchTable()
   const second = buildPatchTable()
-  assert.equal(first.length, 15)
+  assert.equal(first.length, 16)
   assert.equal(first, second, 'the table must be cached')
   for (const row of first) assert.ok(Number.isFinite(row.fingerprint.centroidHz))
 })

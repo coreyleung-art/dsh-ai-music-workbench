@@ -219,6 +219,14 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
       与选择不一致时提示"浏览器没给到选中的设备，已退回"。
     - 权限未授予前 label 为空：提示"名字被浏览器遮住了——先点一次录音允许权限"，不假装能选到设备。
     - 冒烟断言 7 条：面板存在、enumerateDevices、devicechange、exact deviceId、试 3 秒、原始信号开关、本地记忆。
+30. **音色：不再像 8-bit 机声**（lib/synth.js + lib/dsp.js + lib/patches.js）：
+    - `waveAt` 加 **polyBLEP** 抗混叠（saw/square 跳变处补多项式）；C#8 测试音 9–12kHz 折叠伪影能量
+      从 +19.3 dB 降到 −11.0 dB（约 −30 dB）。
+    - `svf` / `svfSweep` 从 Chamberlin 结构换成 **TPT/ZDF**：旧结构在 cutoff 接近 Nyquist 时
+      `f = 2 sin(π fc/fs)` 过大而发散（实测 cutoff 18000 输出 NaN/Infinity），新结构全频段稳定。
+    - 新 patch `lead-modern`（saw + 5 段滤波 + delay/reverb 发送），并成为旋律/对位的默认 fallback；
+      `lead-flute` 保留。内置 `VOICES.melody` 同步改成 saw lead。
+    - 单测同步：patch 数 15→16、fallback 由 `lead-flute` 改为 `lead-modern`。
 
 ## 4. 已知丢失、待重建（按优先级）
 

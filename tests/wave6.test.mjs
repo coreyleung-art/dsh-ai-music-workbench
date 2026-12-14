@@ -83,8 +83,8 @@ test('dialect patches are wired into the composition and the renderer', () => {
   assert.equal(composition.patches.melody, 'lead-dizi')
   assert.equal(composition.patches.counter, 'pluck-guzheng')
   assert.equal(patchForStem('melody', composition).id, 'lead-dizi')
-  assert.equal(patchForStem('melody', { sections: [] }).id, 'lead-flute', 'fallback when no mapping')
-  assert.equal(patchForStem('melody', { patches: { melody: 'nope' } }).id, 'lead-flute', 'unknown id falls back')
+  assert.equal(patchForStem('melody', { sections: [] }).id, 'lead-modern', 'fallback when no mapping')
+  assert.equal(patchForStem('melody', { patches: { melody: 'nope' } }).id, 'lead-modern', 'unknown id falls back')
 })
 
 test('the renderer uses per-stem patches and reports them', () => {
