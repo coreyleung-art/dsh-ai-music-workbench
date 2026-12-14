@@ -117,6 +117,12 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
     - 节拍器开关 = `<audio loop>` 播 `bars=1`；「试听节拍」按两小节播一次。
     - 这份字节可下载试听（`F:/AI-Music-Hub/exports/click-108-4bars.wav` 是同一函数产物），
       也能被 `tests/click.test.mjs` 断言头/时长/拍点振幅/重音关系——**"听不到"不再是黑盒**。
+15. **页面铺满**：`.mwb-root` 去掉 `max-width:1440px`，改 `width:100%; max-width:none`；
+   侧栏列宽改 `clamp(200px,15vw,300px)`（≥1800px 时 `clamp(260px,16vw,340px)` 且 gap 14px）；
+   简单模式侧栏 `clamp(240px,18vw,340px)`；`.mwb-main` 加 `min-height:0` 让内部滚动正确。
+   **不要再写固定 max-width**——那会在宽屏留两条大空白。
+16. **节拍器跟随循环**：循环打开时点击音按 `bars = loopTo - loopFrom + 1` 生成，并带 `gap=1`
+   （收尾留一拍"换气"）；`buildClickWav` 的 `gapBeats` 参与总时长计算，末尾那段是静音。
 
 ## 4. 已知丢失、待重建（按优先级）
 
