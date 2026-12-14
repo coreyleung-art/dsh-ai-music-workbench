@@ -163,6 +163,14 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
       设选中、写提示「已选中产物 X」、置 `wantPlayRef`；
     - `mixName` 变化的 effect 会 pause + 归零 + 尝试 `play()`（点击是用户手势，允许自动播放；被拦则提示点 ▶）；
     - 播放条文案 `正在放：<文件名>`，让"放的是哪一份"无需猜。
+24. **已录片段是目录，不是下拉框**（`.mwb-clip-lib`，声纹分区与简单模式各一份）：
+    - 数据：`GET /music-hub/clips?limit=20&kind=hum`（只要哼唱）；
+    - 每行：文件名 + 时长 + 大小 + 日期 + **原生 `<audio controls>` 重播**（`GET /music-hub/clip?path=<rel>`，支持 Range 拖动）
+      + 「用这段」（填进参考人声路径，供声纹/哼唱作曲）+ 「删除」；
+    - 「删除」走 `DELETE /music-hub/clips?rel=…`：`lib/clips.js` 的 `removeClip` 会同时删 `.wav`、同名 `.webm` 与索引项；
+      若删的正是当前选中片段，会一并清空 `voicePath`；删除中有 `clipBusy` 防重复点；
+    - 空态写明下一步；`刷新` 重新拉列表；行内含 `:focus-visible` 焦点环；
+    - `.mwb-audio{color-scheme:dark}` 让原生播放器控件在深色面板里不再是一块白板。
 
 ## 4. 已知丢失、待重建（按优先级）
 

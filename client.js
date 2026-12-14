@@ -85,6 +85,7 @@ window.__ModuleLoader__.load({
   '.mwb-clip-row.is-picked .mwb-clip-name{color:var(--mwb-accent)}',
   '.mwb-clip-meta{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}',
   '.mwb-clip-name{font-size:12px;font-family:ui-monospace,monospace;word-break:break-all}',
+  '.mwb-audio{color-scheme:dark}',
   '.mwb-audio.is-clip{height:32px;width:100%}',
   '.mwb-clip-lib .mwb-btn:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:2px}',
   '.mwb-audio.is-clip:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:2px}',
