@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useState, useEffect, useCallback } = React
+    const { useState, useEffect, useCallback, useRef } = React
 
     const PANEL_ID = 'ai-music-workbench'
 
@@ -42,6 +42,32 @@ window.__ModuleLoader__.load({
   '.mwb-toolbar-toggle:hover{border-color:var(--mwb-accent)}',
   '.mwb-toolbar-toggle:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:1px}',
   '.mwb-popover{grid-column:1/-1;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2);padding:12px}',
+  '.mwb-toggle{appearance:none;border:1px solid var(--mwb-line);border-radius:999px;background:var(--mwb-panel);color:var(--mwb-ink-2);font:inherit;font-size:12px;padding:5px 10px;cursor:pointer;white-space:nowrap}',
+  '.mwb-toggle:hover{border-color:var(--mwb-accent)}',
+  '.mwb-toggle.is-on{border-color:var(--mwb-accent);color:var(--mwb-accent);background:var(--mwb-panel-2);font-weight:600}',
+  '.mwb-toggle:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:1px}',
+  '.mwb-loop-range{display:inline-flex;align-items:center;gap:4px}',
+  '.mwb-loop-input{width:44px;border:1px solid var(--mwb-line);border-radius:6px;background:var(--mwb-panel);color:var(--mwb-ink);font:inherit;font-size:12px;padding:3px 4px;text-align:center}',
+  '.mwb-loop-dash{color:var(--mwb-ink-2);font-size:12px}',
+  '.mwb-steps{display:flex;gap:8px;padding:4px 0 0;flex-wrap:wrap}',
+  '.mwb-step{appearance:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--mwb-line);border-radius:999px;background:var(--mwb-panel-2);color:var(--mwb-ink-2);font:inherit;font-size:12px;padding:5px 12px;cursor:pointer}',
+  '.mwb-step:hover:not(:disabled){border-color:var(--mwb-accent);color:var(--mwb-ink)}',
+  '.mwb-step.is-done{border-color:#4f9d6b;color:#9fd7b3}',
+  '.mwb-step.is-current{border-color:var(--mwb-accent);color:var(--mwb-ink);font-weight:600}',
+  '.mwb-step:disabled{opacity:.55;cursor:default}',
+  '.mwb-step-index{font-variant-numeric:tabular-nums}',
+  '.mwb-seg{display:flex;align-items:center;gap:2px;border:1px solid var(--mwb-line);border-radius:8px;background:var(--mwb-panel-2);overflow:hidden}',
+  '.mwb-seg-seek{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:6px 8px;display:flex;flex-direction:column;gap:2px}',
+  '.mwb-seg-seek:hover{background:var(--mwb-panel)}',
+  '.mwb-seg-del{appearance:none;border:0;border-left:1px solid var(--mwb-line);background:none;color:var(--mwb-ink-2);font:inherit;font-size:11px;cursor:pointer;padding:6px 7px}',
+  '.mwb-seg-del:hover:not(:disabled){color:#e06c5a}',
+  '.mwb-seg-del:disabled{opacity:.4;cursor:default}',
+  '.mwb-player{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2)}',
+  '.mwb-player-btn{appearance:none;border:1px solid var(--mwb-line);border-radius:999px;background:var(--mwb-panel);color:var(--mwb-ink);font:inherit;font-size:13px;width:30px;height:30px;cursor:pointer}',
+  '.mwb-player-btn:hover{border-color:var(--mwb-accent)}',
+  '.mwb-player-time{font-size:12px;font-variant-numeric:tabular-nums;color:var(--mwb-ink)}',
+  '.mwb-player-name{font-size:12px;color:var(--mwb-ink-2)}',
+  '.mwb-player-loop{font-size:11px;color:var(--mwb-accent);border:1px solid var(--mwb-accent);border-radius:999px;padding:1px 8px;margin-left:auto}',
   '.mwb-popover .mwb-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}',
   '.mwb-transport-name{font-size:13px;font-weight:600;letter-spacing:.01em}',
   '.mwb-transport-sub{font-size:12px;color:var(--mwb-ink-2)}',
@@ -318,6 +344,60 @@ async function runSongChain(options) {
 }
 
 // 走带读数就地编辑：把一次编辑翻译成 plan 参数（标题不变 → slug 不变 → 合并回同一工程）
+function formatClock(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0))
+  const minutes = Math.floor(total / 60)
+  const rest = total % 60
+  return minutes + ':' + (rest < 10 ? '0' + rest : String(rest))
+}
+
+// 步骤条：方向 → 蓝图 → 作曲 → 渲染（纯函数，方便单测）
+function computeStepDone(current, artifacts) {
+  const project = current !== null && current !== undefined && current.project ? current.project : null
+  const plan = project && project.plan ? project.plan : null
+  const spec = plan && plan.spec ? plan.spec : null
+  const brief = spec && typeof spec.brief === 'string' ? spec.brief.trim() : ''
+  const title = spec && typeof spec.title === 'string' ? spec.title.trim() : ''
+  const files = artifacts !== null && artifacts !== undefined && Array.isArray(artifacts.files) ? artifacts.files : []
+  const hasWav = files.some((file) => /\.wav$/i.test(String(file && file.name)))
+  return {
+    direction: plan !== null && (brief !== '' || title !== ''),
+    plan: plan !== null && Array.isArray(plan.sections) && plan.sections.length > 0,
+    compose: project !== null && project.composition !== undefined && project.composition !== null,
+    render: hasWav === true,
+  }
+}
+
+// 循环区间：起止小节换算成秒（用于试听循环与播放条）
+function loopRangeSeconds(loop, bpm, meterId) {
+  const from = Number(loop && loop.from)
+  const to = Number(loop && loop.to)
+  const tempo = Number(bpm) > 0 ? Number(bpm) : 100
+  const parts = typeof meterId === 'string' && /^[0-9]+\/[0-9]+$/.test(meterId) ? meterId.split('/').map(Number) : [4, 4]
+  const beatsPerBar = parts[0] > 0 ? parts[0] : 4
+  const beatUnit = parts[1] > 0 ? parts[1] : 4
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return { ok: false, error: '循环起止必须是小节数' }
+  if (from < 1) return { ok: false, error: '循环起点至少第 1 小节' }
+  if (to <= from) return { ok: false, error: '循环终点必须大于起点' }
+  const secondsPerBar = (60 / tempo) * beatsPerBar * (4 / beatUnit)
+  return { ok: true, start: (from - 1) * secondsPerBar, end: to * secondsPerBar, secondsPerBar }
+}
+
+// 段落起点秒数（时间轴点击定位用）
+function sectionStartSeconds(sections, index, bpm, meterId) {
+  const list = Array.isArray(sections) ? sections : []
+  const tempo = Number(bpm) > 0 ? Number(bpm) : 100
+  const parts = typeof meterId === 'string' && /^[0-9]+\/[0-9]+$/.test(meterId) ? meterId.split('/').map(Number) : [4, 4]
+  const beatsPerBar = parts[0] > 0 ? parts[0] : 4
+  const beatUnit = parts[1] > 0 ? parts[1] : 4
+  const secondsPerBar = (60 / tempo) * beatsPerBar * (4 / beatUnit)
+  let bars = 0
+  for (let cursor = 0; cursor < index && cursor < list.length; cursor += 1) {
+    bars += Number(list[cursor] && list[cursor].bars) || 0
+  }
+  return { start: bars * secondsPerBar, secondsPerBar }
+}
+
 function buildPlanOverride(shellPlan, shellSpec, edit) {
   const plan = shellPlan !== null && typeof shellPlan === 'object' ? shellPlan : {}
   const spec = shellSpec !== null && typeof shellSpec === 'object' ? shellSpec : {}
@@ -444,6 +524,14 @@ class MwbBoundary extends React.Component {
       const [readoutValue, setReadoutValue] = useState('')
       const [readoutGuard] = useState(() => ({ busy: false }))
       const [projectMenu, setProjectMenu] = useState(false)
+      const [metronome, setMetronome] = useState(false)
+      const [loopOn, setLoopOn] = useState(false)
+      const [loopFrom, setLoopFrom] = useState('1')
+      const [loopTo, setLoopTo] = useState('4')
+      const [playing, setPlaying] = useState(false)
+      const [playhead, setPlayhead] = useState(0)
+      const [duration, setDuration] = useState(0)
+      const audioRef = useRef(null)
 
       const [title, setTitle] = useState('Neon Mile')
       const [artist, setArtist] = useState('')
@@ -703,7 +791,6 @@ class MwbBoundary extends React.Component {
             : [{ name: '', role: 'composer', share: '50' }, { name: '', role: 'lyricist', share: '50' }])
         }
       }, [current])
-
 
       function projectDirNow() { return projectRootOf(current, projectDir.trim()) }
 
@@ -1791,6 +1878,77 @@ class MwbBoundary extends React.Component {
         ['METER', current === null ? '—' : String((shellPlan.meter && shellPlan.meter.id) || shellSpec.meter || '4/4')],
         ['BARS', totalBars === 0 ? '—' : String(totalBars)],
       ]
+      function seekSection(index) {
+        const at = sectionStartSeconds(sectionList, index, Number(shellPlan.bpm) || 108, (shellPlan.meter && shellPlan.meter.id) || '4/4')
+        const audio = audioRef.current
+        if (audio === null || audio === undefined) { setNotice('还没有可试听的产物，先点「生成一首歌」'); return }
+        try {
+          audio.currentTime = at.start
+          setPlayhead(at.start)
+          setNotice('已跳到第 ' + String(index + 1) + ' 段（' + formatClock(at.start) + '）')
+        } catch { setNotice('音频还没加载好，稍等一下再点') }
+      }
+
+      function deleteSection(index) {
+        if (current === null || busy !== '') return
+        const next = sectionList
+          .filter((entry, position) => position !== index)
+          .map((entry) => ({ kind: entry.kind, bars: entry.bars }))
+        if (next.length === 0) { setError('至少保留一个段落'); return }
+        setError('')
+        run('structure', { slug: current.slug, sections: next }, '删除段落').then((result) => {
+          if (result.ok === true) {
+            setNotice('已删除第 ' + String(index + 1) + ' 段')
+            openProject(current.slug)
+          }
+        })
+      }
+
+      function togglePlay() {
+        const audio = audioRef.current
+        if (audio === null || audio === undefined) return
+        if (audio.paused === true) {
+          const started = audio.play()
+          if (started !== undefined && started !== null && typeof started.then === 'function') {
+            started.then(() => setPlaying(true)).catch(() => { setPlaying(false); setError('浏览器拦了自动播放，手动点一下播放键') })
+          } else { setPlaying(true) }
+        } else {
+          audio.pause()
+          setPlaying(false)
+        }
+      }
+
+      useEffect(() => {
+        if (metronome !== true) return undefined
+        const tempo = Number(shellPlan.bpm) > 0 ? Number(shellPlan.bpm) : 108
+        const interval = Math.max(150, Math.round(60000 / tempo))
+        let context = null
+        try {
+          const Ctor = window.AudioContext || window.webkitAudioContext
+          if (typeof Ctor === 'function') context = new Ctor()
+        } catch { context = null }
+        if (context === null) { setNotice('这个环境不支持 AudioContext，节拍器只走视觉'); return undefined }
+        const tick = () => {
+          if (context === null) return
+          try {
+            const osc = context.createOscillator()
+            const gain = context.createGain()
+            osc.frequency.value = 1000
+            gain.gain.value = 0.07
+            osc.connect(gain)
+            gain.connect(context.destination)
+            osc.start()
+            osc.stop(context.currentTime + 0.03)
+          } catch { /* 忽略单次失败 */ }
+        }
+        tick()
+        const timer = setInterval(tick, interval)
+        return () => {
+          clearInterval(timer)
+          if (context !== null) { try { context.close() } catch { /* 忽略 */ } }
+        }
+      }, [metronome, shellPlan.bpm])
+
       const transport = div('mwb-transport', { key: 'transport' }, [
         h('button', { key: 'play', type: 'button', className: 'mwb-play', 'aria-label': '走带（示意，不播放音频）', title: '走带（示意）' }, '▶'),
         div('', { key: 'nm' }, [
@@ -1798,6 +1956,27 @@ class MwbBoundary extends React.Component {
           div('mwb-transport-sub', { key: 's' }, current === null ? '先生成蓝图' : String(current.slug) + ' · ' + String(shellSpec.genreLabel || shellSpec.genreId || 'pop')),
         ]),
         ...transportReadouts.map(([label, value]) => readoutCell(label, value)),
+        h('button', {
+          key: 'metronome',
+          type: 'button',
+          className: 'mwb-toggle' + (metronome === true ? ' is-on' : ''),
+          'aria-pressed': metronome === true ? 'true' : 'false',
+          title: '按 BPM 打拍子',
+          onClick: () => setMetronome(metronome !== true),
+        }, '节拍器'),
+        h('button', {
+          key: 'loop',
+          type: 'button',
+          className: 'mwb-toggle' + (loopOn === true ? ' is-on' : ''),
+          'aria-pressed': loopOn === true ? 'true' : 'false',
+          title: '按小节循环试听',
+          onClick: () => setLoopOn(loopOn !== true),
+        }, '循环'),
+        loopOn === true ? span('mwb-loop-range', { key: 'looprange' }, [
+          h('input', { key: 'from', className: 'mwb-loop-input', value: loopFrom, 'aria-label': '循环起点小节', onChange: (event) => setLoopFrom(event.target.value) }),
+          span('mwb-loop-dash', { key: 'dash' }, '–'),
+          h('input', { key: 'to', className: 'mwb-loop-input', value: loopTo, 'aria-label': '循环终点小节', onChange: (event) => setLoopTo(event.target.value) }),
+        ]) : null,
         simpleMode === true ? null : h('button', {
           key: 'projmenu',
           type: 'button',
@@ -1868,10 +2047,85 @@ class MwbBoundary extends React.Component {
         sectionList.length === 0
           ? [span('mwb-note', { key: 'empty' }, '还没有段落：生成蓝图后这里会出现 Intro / Verse / Chorus 的时间轴')]
           : sectionList.map((section, index) => div('mwb-seg' + ((Number(section.energy) || 0) >= 80 ? ' mwb-seg-energy' : ''), { key: 'seg-' + index, role: 'listitem' }, [
-            span('mwb-seg-label', { key: 'l' }, String(section.label || section.kind || '段落')),
-            span('mwb-seg-bars', { key: 'b' }, String(section.bars) + ' 小节'),
+            h('button', {
+              key: 'seek',
+              type: 'button',
+              className: 'mwb-seg-seek',
+              title: '从这一段开始试听',
+              onClick: () => seekSection(index),
+            }, [
+              span('mwb-seg-label', { key: 'l' }, String(section.label || section.kind || '段落')),
+              span('mwb-seg-bars', { key: 'b' }, String(section.bars) + ' 小节'),
+            ]),
+            h('button', {
+              key: 'del',
+              type: 'button',
+              className: 'mwb-seg-del',
+              'aria-label': '删除段落 ' + String(section.label || section.kind || ''),
+              title: '删除这一段',
+              disabled: sectionList.length <= 1 || busy !== '' || current === null,
+              onClick: () => deleteSection(index),
+            }, '✕'),
           ]))
       ))
+
+      const mixName = artifacts !== null && artifacts !== undefined && artifacts.exists === true && Array.isArray(artifacts.files)
+        ? String((artifacts.files.find((file) => /\.wav$/i.test(String(file && file.name))) || {}).name || '')
+        : ''
+      const playerBar = mixName === '' ? null : div('mwb-player', { key: 'player' }, [
+        h('audio', {
+          key: 'audio',
+          ref: audioRef,
+          className: 'mwb-player-audio',
+          src: buildAudioUrl(current === null ? '' : current.slug, projectDirNow(), mixName),
+          preload: 'none',
+          hidden: true,
+          onLoadedMetadata: (event) => setDuration(Number(event.target.duration) || 0),
+          onEnded: () => setPlaying(false),
+          onTimeUpdate: (event) => {
+            const audio = event.target
+            setPlayhead(Number(audio.currentTime) || 0)
+            if (loopOn !== true) return
+            const range = loopRangeSeconds({ from: loopFrom, to: loopTo }, Number(shellPlan.bpm) || 108, (shellPlan.meter && shellPlan.meter.id) || '4/4')
+            if (range.ok === true && audio.currentTime >= range.end) {
+              try { audio.currentTime = range.start } catch { /* 忽略 */ }
+            }
+          },
+        }),
+        h('button', {
+          key: 'play',
+          type: 'button',
+          className: 'mwb-player-btn',
+          'aria-label': playing === true ? '暂停' : '播放',
+          onClick: togglePlay,
+        }, playing === true ? '⏸' : '▶'),
+        span('mwb-player-time', { key: 't' }, formatClock(playhead) + ' / ' + formatClock(duration)),
+        span('mwb-player-name', { key: 'n' }, mixName),
+        loopOn === true ? span('mwb-player-loop', { key: 'loop' }, '循环 ' + String(loopFrom) + '–' + String(loopTo) + ' 小节') : null,
+      ])
+
+      const stepDone = computeStepDone(current, artifacts)
+      const stepItems = [
+        { id: 'direction', label: '方向', tab: 'plan' },
+        { id: 'plan', label: '蓝图', tab: 'plan' },
+        { id: 'compose', label: '作曲', tab: 'compose' },
+        { id: 'render', label: '渲染', tab: 'master' },
+      ]
+      const stepsStrip = simpleMode === true ? null : div('mwb-steps', { key: 'steps', role: 'list', 'aria-label': '制作进度' }, stepItems.map((item, index) => {
+        const disabled = current === null && item.id !== 'direction'
+        return h('button', {
+          key: item.id,
+          type: 'button',
+          role: 'listitem',
+          className: 'mwb-step' + (stepDone[item.id] === true ? ' is-done' : '') + (tab === item.tab ? ' is-current' : ''),
+          disabled,
+          title: disabled ? '先生成蓝图' : '跳到「' + item.label + '」',
+          onClick: () => setTab(item.tab),
+        }, [
+          span('mwb-step-index', { key: 'i' }, stepDone[item.id] === true ? '✓' : String(index + 1)),
+          span('mwb-step-label', { key: 'l' }, item.label),
+        ])
+      }))
 
       const simplePanel = div('mwb-panel mwb-simple', { key: 'simple' }, [
         div('mwb-simple-hero', { key: 'hero' }, [
@@ -1914,10 +2168,12 @@ class MwbBoundary extends React.Component {
         error !== '' ? div('mwb-card', { key: 'error' }, div('mwb-note is-error', { className: 'mwb-note is-error' }, error)) : null,
         notice !== '' && simpleMode !== true ? div('mwb-card', { key: 'notice' }, div('mwb-note', {}, notice)) : null,
         catalogError !== '' ? div('mwb-card', { key: 'cerr' }, div('mwb-note is-warn', {}, catalogError)) : null,
+          stepsStrip,
           simpleMode === true ? simplePanel : (panels[tab] || planPanel),
         ]),
         rail,
         simpleMode === true ? null : timeline,
+        playerBar,
       ])
     }
 
@@ -1948,6 +2204,6 @@ class MwbBoundary extends React.Component {
     }
 
     return { inject: ['slots'], apply: apply, __internals: {
-        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildPlanOverride: buildPlanOverride, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
+        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildPlanOverride: buildPlanOverride, computeStepDone: computeStepDone, loopRangeSeconds: loopRangeSeconds, sectionStartSeconds: sectionStartSeconds, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
   },
 })
