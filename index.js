@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { isAbsolute, join, resolve } from 'node:path'
-import { existsSync, mkdirSync, readFileSync, writeFileSync, createReadStream, statSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, createReadStream, statSync, readdirSync, copyFileSync } from 'node:fs'
 import { buildPrompts, renderPromptMarkdown } from './lib/prompt.js'
 import { buildPlan, genreList, slugify } from './lib/plan.js'
 import { qcLyrics, renderLyricReport } from './lib/lyrics.js'
@@ -591,6 +591,7 @@ export async function runOperation(ctx, op, payload) {
       search: search === null ? null : search.candidates.length,
       voicing: args.voicing || null,
       humanize: args.humanize || null,
+      variantSeed: composition.chosenSeed === undefined ? (Number(args.variantSeed) || 0) : composition.chosenSeed,
       warnings: composition.warnings.length,
     })
     // Persist the choices so render/export reproduce the same performance.
@@ -954,6 +955,30 @@ export async function runOperation(ctx, op, payload) {
           : renderCompositionAudio(composition, dir, { sampleRate: args.sampleRate, keepStems: args.keepStems !== false })
       if (rendered.ok !== true) return rendered
       const measurement = await analyzeAudio(rendered.mix.path)
+      // 每一次生成都是独立片段：这次渲染出来的 mix 另存进 takes/，历史不覆盖
+      let take = null
+      try {
+        const takesDir = join(dir, 'takes')
+        if (existsSync(takesDir) === false) mkdirSync(takesDir, { recursive: true })
+        const nextIndex = (Array.isArray(found.project.takes) ? found.project.takes : []).length + 1
+        const takeId = 'take-' + String(nextIndex).padStart(2, '0')
+        const takeRel = 'takes/' + takeId + '.wav'
+        copyFileSync(rendered.mix.path, join(dir, takeRel))
+        take = {
+          id: takeId,
+          engine: 'builtin',
+          model: 'synth',
+          seed: found.project.plan.spec.variantSeed === undefined ? null : String(found.project.plan.spec.variantSeed),
+          audioPath: takeRel,
+          promptHash: '',
+          note: String(composition.bpm || '?') + ' BPM ' + String(composition.key || '') + ' · ' + (Array.isArray(found.project.composition && found.project.composition.seed && found.project.composition.seed.notes) ? String(found.project.composition.seed.notes.length) + ' 音种子' : '无种子'),
+          keep: false,
+          loudness: measurement.ok === true ? measurement.loudness : null,
+          createdAt: new Date().toISOString(),
+        }
+        found.project.takes = Array.isArray(found.project.takes) ? found.project.takes : []
+        found.project.takes.push(take)
+      } catch { take = null }
       recordTrace(found.project, {
         stage: 'render',
         file: 'mix.wav',
@@ -962,6 +987,7 @@ export async function runOperation(ctx, op, payload) {
         sampleRate: measurement.ok === true ? Number(measurement.format.sampleRate) || null : null,
         integrated: measurement.ok === true ? measurement.loudness.integrated : null,
         engine: String(args.engine || 'synth'),
+        take: take === null ? null : take.id,
       })
       saveProject(projectDir, found.slug, found.project)
       return {

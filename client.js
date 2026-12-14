@@ -79,6 +79,8 @@ window.__ModuleLoader__.load({
   '.mwb-mode-fab-ico{font-size:12px;color:var(--mwb-accent)}',
   '.mwb-mode-fab-arrow{font-size:12px;color:var(--mwb-ink-2);opacity:.8}',
   '.mwb-mode-fab-txt{letter-spacing:.02em}',
+  '.mwb-take-row{display:flex;flex-direction:column;gap:4px;padding:4px 0}',
+  '.mwb-take-id{font-size:12px;font-family:ui-monospace,monospace;color:var(--mwb-accent)}',
   '.mwb-trace-card{display:flex;flex-direction:column;gap:8px;border:1px solid var(--mwb-line);border-radius:10px;padding:12px;background:var(--mwb-panel)}',
   '.mwb-trace-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}',
   '.mwb-trace-stage{font-size:11px;color:var(--mwb-accent);text-transform:uppercase;letter-spacing:.04em;min-width:44px}',
@@ -355,9 +357,10 @@ async function runSongChain(options) {
   const input = options || {}
   if (typeof input.api !== 'function') return { ok: false, stage: '初始化', op: 'api', error: '缺少注入的 api', done: [] }
   const seed = Array.isArray(input.melodySeed) ? input.melodySeed.map(Number).filter((value) => Number.isFinite(value)) : []
-  const composeExtra = seed.length >= 2
-    ? { melodySeed: seed, seedSections: input.seedSections === 'vocal' ? 'vocal' : undefined }
-    : {}
+  const composeExtra = Object.assign(
+    seed.length >= 2 ? { melodySeed: seed, seedSections: input.seedSections === 'vocal' ? 'vocal' : undefined } : {},
+    input.variantSeed === undefined || input.variantSeed === null ? {} : { variantSeed: Number(input.variantSeed) },
+  )
   const stages = [
     ['plan', { title: String(input.brief || '').slice(0, 40), brief: String(input.brief || ''), genre: input.genreId }, '① 生成蓝图'],
     ['compose', composeExtra, seed.length >= 2 ? '② 写和弦与旋律（哼唱种子）' : '② 写和弦与旋律'],
@@ -403,6 +406,13 @@ function keyToScaleTonic(keyText) {
 
 // 麦克风 RMS → 0..1 电平（×3.4 是为了让小音量也看得见，再夹到 1）
 // 时间格式化不用 toLocaleString，避免不同环境输出不一致
+// 每次点生成都换一个变体种子：这样"按几次就是几段不同的片段"，种子会写进 trace/take 便于复现
+function freshVariantSeed(randomValue) {
+  const value = Number(randomValue)
+  const base = Number.isFinite(value) ? Math.floor(Math.abs(value) * 900000) % 900000 : Math.floor(Math.random() * 900000)
+  return base + 1000
+}
+
 function stampOf(ms) {
   const value = Number(ms)
   if (Number.isFinite(value) !== true || value <= 0) return ''
@@ -950,6 +960,7 @@ class MwbBoundary extends React.Component {
           slug: current === null ? undefined : current.slug,
           melodySeed: seed,
           seedSections: humAllSections === true ? 'vocal' : undefined,
+          variantSeed: freshVariantSeed(),
           onStage: (label) => setBusy(label),
         })
         setBusy('')
@@ -987,7 +998,10 @@ class MwbBoundary extends React.Component {
         if (slug === '') { setCurrent(null); return }
         try { window.localStorage.setItem('music-hub:last', String(slug)) } catch { /* 忽略 */ }
         return run('get', { slug }, '载入项目').then((result) => {
-          if (result.ok === true) setCurrent({ slug: result.slug, project: result.project, file: result.file })
+          if (result.ok === true) {
+            setCurrent({ slug: result.slug, project: result.project, file: result.file })
+            setTakes(Array.isArray(result.project.takes) ? result.project.takes : [])
+          }
         })
       }
 
@@ -2180,6 +2194,7 @@ class MwbBoundary extends React.Component {
           humanize: tweakHumanize === '' ? undefined : tweakHumanize,
           melodySeed: seed.length >= 2 ? seed : undefined,
           seedSections: seed.length >= 2 && humAllSections === true ? 'vocal' : undefined,
+          variantSeed: freshVariantSeed(),
         }, '按微调重作曲').then((result) => {
           if (result.ok !== true) return
           return run('mix', { slug: current.slug, topic: 'render', keepStems: false }, '重新渲染').then((rendered) => {
@@ -2525,6 +2540,25 @@ class MwbBoundary extends React.Component {
           ])
         })(),
 
+        // 每次生成都是独立片段：列出所有 take，各自能播
+        current === null || Array.isArray(current.project.takes) !== true || current.project.takes.length === 0
+          ? null
+          : div('mwb-trace-card', { key: 'takes' }, [
+            div('mwb-cardtitle', { key: 't' }, '生成的片段 · ' + String(current.project.takes.length)),
+            ...current.project.takes.slice().reverse().map((take) => div('mwb-take-row', { key: String(take.id) }, [
+              span('mwb-take-id', { key: 'i' }, String(take.id)),
+              span('mwb-note', { key: 'm' }, stampOf(Date.parse(String(take.createdAt || ''))) + (take.loudness && take.loudness.integrated !== undefined ? ' · ' + String(take.loudness.integrated) + ' LUFS' : '') + (take.seed !== null && take.seed !== undefined ? ' · 种子 ' + String(take.seed) : '')),
+              h('audio', {
+                key: 'a',
+                className: 'mwb-audio is-clip',
+                controls: true,
+                preload: 'none',
+                src: buildAudioUrl(current.slug, projectDirNow(), String(take.audioPath || '')),
+                'aria-label': '试听 ' + String(take.id),
+              }),
+            ])),
+          ]),
+
         // 生产记录：阶段 / 时间 / 参数
         current === null || Array.isArray(current.project.trace) !== true || current.project.trace.length === 0
           ? null
@@ -2758,6 +2792,6 @@ class MwbBoundary extends React.Component {
     }
 
     return { inject: ['slots'], apply: apply, __internals: {
-        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildPlanOverride: buildPlanOverride, computeStepDone: computeStepDone, keyToScaleTonic: keyToScaleTonic, meterLevel: meterLevel, stampOf: stampOf, relativeOf: relativeOf, provenanceOf: provenanceOf, loopRangeSeconds: loopRangeSeconds, sectionStartSeconds: sectionStartSeconds, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
+        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildPlanOverride: buildPlanOverride, computeStepDone: computeStepDone, keyToScaleTonic: keyToScaleTonic, meterLevel: meterLevel, stampOf: stampOf, freshVariantSeed: freshVariantSeed, relativeOf: relativeOf, provenanceOf: provenanceOf, loopRangeSeconds: loopRangeSeconds, sectionStartSeconds: sectionStartSeconds, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
   },
 })
