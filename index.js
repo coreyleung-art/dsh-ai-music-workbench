@@ -311,7 +311,11 @@ export async function runOperation(ctx, op, payload) {
       const report = intakeHumming(pitches === null ? [] : pitches, { scale: String(args.scale || 'major'), tonicPc: Number(args.tonicPc) || 0 })
       if (report.ok !== true) return report
       const lines = ['# 哼唱 → 候选旋律', '', '- 提取轮廓：' + report.contour.join(' · '), '- 量化后：' + report.melody.map((note) => note.midi).join(' · '), '- 平均误差 ' + String(report.averageError) + ' 半音', '', '> ' + report.note]
-      return Object.assign({ ok: true }, report, traced === null ? {} : { traced: { notes: traced.notes, seconds: traced.seconds, noteCount: traced.noteCount } }, { text: lines.join('\n') + (traced === null ? '' : '\n\n' + renderPitch(traced)) })
+      const melodyDur = traced === null ? [] : report.melody.map((unused, index) => {
+        const note = traced.notes[index]
+        return note !== undefined && Number.isFinite(Number(note.durationSec)) ? Math.round(Number(note.durationSec) * 1000) / 1000 : 0.3
+      })
+      return Object.assign({ ok: true }, report, { melodyDur }, traced === null ? {} : { traced: { notes: traced.notes, seconds: traced.seconds, noteCount: traced.noteCount } }, { text: lines.join('\n') + (traced === null ? '' : '\n\n' + renderPitch(traced)) })
     }
     const session = loadSessionFromDisk(String(args.id || ''), projectDir)
     if (session === undefined) return { ok: false, error: '找不到会话：' + String(args.id || '') + '（先调用 intake start）' }
@@ -531,6 +535,7 @@ export async function runOperation(ctx, op, payload) {
       counterpoint: args.counterpoint,
       persona: args.persona,
       melodySeed: Array.isArray(args.melodySeed) ? args.melodySeed.map(Number).filter((value) => Number.isFinite(value)) : undefined,
+      melodySeedDur: Array.isArray(args.melodySeedDur) ? args.melodySeedDur.map(Number).filter((value) => Number.isFinite(value)) : undefined,
       seedSections: args.seedSections === 'vocal' ? 'vocal' : undefined,
     }
     let search = null
@@ -1665,6 +1670,7 @@ function toolDefinition(ctx) {
         lra: { type: 'number', description: 'mix master：目标 LRA，默认 11' },
         out: { type: 'string', description: 'mix master：输出文件路径' },
         melodySeed: { type: 'array', items: { type: 'number' }, description: 'compose：哼唱得到的 MIDI 音高序列，用作主歌旋律种子（会吸附到调内音）' },
+        melodySeedDur: { type: 'array', items: { type: 'number' }, description: 'compose：与 melodySeed 等长的每个音时长（秒），用于保留哼唱节奏；省略则按段落等分' },
         seedSections: { type: 'string', enum: ['first', 'vocal'], description: 'compose：哼唱种子用在哪些段落。first=只第一段歌唱（默认），vocal=每种歌唱段落各一次，重复段落仍做动机发展' },
         search: { type: ['boolean', 'number'], description: 'compose：候选数（true=8，上限 24），按六轴评分选最优' },
         arrange: { type: 'boolean', description: 'compose：是否加段落边界 fill/transition 与密度预算' },

@@ -360,14 +360,21 @@ async function runSongChain(options) {
   const input = options || {}
   if (typeof input.api !== 'function') return { ok: false, stage: '初始化', op: 'api', error: '缺少注入的 api', done: [] }
   const seed = Array.isArray(input.melodySeed) ? input.melodySeed.map(Number).filter((value) => Number.isFinite(value)) : []
+  const seedDur = Array.isArray(input.melodySeedDur) ? input.melodySeedDur.map(Number) : []
   const composeExtra = Object.assign(
-    seed.length >= 2 ? { melodySeed: seed, seedSections: input.seedSections === 'vocal' ? 'vocal' : undefined } : {},
+    seed.length >= 2
+      ? {
+        melodySeed: seed,
+        seedSections: input.seedSections === 'vocal' ? 'vocal' : undefined,
+        melodySeedDur: seedDur.length === seed.length ? seedDur : undefined,
+      }
+      : {},
     input.variantSeed === undefined || input.variantSeed === null ? {} : { variantSeed: Number(input.variantSeed) },
   )
   const stages = [
     ['plan', { title: String(input.brief || '').slice(0, 40), brief: String(input.brief || ''), genre: input.genreId }, '① 生成蓝图'],
     ['compose', composeExtra, seed.length >= 2 ? '② 写和弦与旋律（哼唱种子）' : '② 写和弦与旋律'],
-    ['mix', { topic: 'render', keepStems: false }, '③ 渲染小样'],
+    ['mix', { topic: 'render', keepStems: true }, '③ 渲染小样（含分轨）'],
   ]
   const done = []
   let slug = input.slug
@@ -960,6 +967,7 @@ class MwbBoundary extends React.Component {
         const source = typeof draftArg === 'string' && draftArg.trim() !== '' ? draftArg : brief
         const draft = source.trim() === '' ? '一首能让人安静下来的歌' : source.trim()
         const seed = Array.isArray(seedArg) ? seedArg.map(Number).filter((value) => Number.isFinite(value)) : []
+        const humDur = humResult !== null && Array.isArray(humResult.melodyDur) ? humResult.melodyDur.map(Number) : undefined
         setError('')
         setNotice('')
         const chain = await runSongChain({
@@ -969,6 +977,7 @@ class MwbBoundary extends React.Component {
           genreId,
           slug: current === null ? undefined : current.slug,
           melodySeed: seed,
+          melodySeedDur: humDur,
           seedSections: humAllSections === true ? 'vocal' : undefined,
           variantSeed: freshVariantSeed(),
           onStage: (label) => setBusy(label),
@@ -2253,6 +2262,7 @@ class MwbBoundary extends React.Component {
           voicing: tweakVoicing === '' ? undefined : tweakVoicing,
           humanize: tweakHumanize === '' ? undefined : tweakHumanize,
           melodySeed: seed.length >= 2 ? seed : undefined,
+          melodySeedDur: seed.length >= 2 && humResult !== null && Array.isArray(humResult.melodyDur) ? humResult.melodyDur.map(Number) : undefined,
           seedSections: seed.length >= 2 && humAllSections === true ? 'vocal' : undefined,
           variantSeed: freshVariantSeed(),
         }, '按微调重作曲').then((result) => {
@@ -2302,7 +2312,7 @@ class MwbBoundary extends React.Component {
         const seed = melody.map((note) => Number(note && note.midi)).filter((value) => Number.isFinite(value))
         if (seed.length < 2) { setError('哼唱只识别到 ' + String(seed.length) + ' 个音，太短了'); return }
         setError('')
-        run('compose', { slug: current.slug, melodySeed: seed, seedSections: humAllSections === true ? 'vocal' : 'first' }, '照哼唱作曲').then((result) => {
+        run('compose', { slug: current.slug, melodySeed: seed, melodySeedDur: humResult !== null && Array.isArray(humResult.melodyDur) ? humResult.melodyDur : undefined, seedSections: humAllSections === true ? 'vocal' : 'first' }, '照哼唱作曲').then((result) => {
           if (result.ok === true) {
             setNotice('主歌旋律已按哼唱重写：' + String(seed.length) + ' 个音')
             openProject(current.slug)
@@ -2609,6 +2619,19 @@ class MwbBoundary extends React.Component {
             picked === undefined
               ? null
               : span('mwb-note', { key: 'h' }, '对照片段：' + String(picked.rel).split('/').pop() + '（' + stampOf(humMs) + '）'),
+            artifacts !== null && artifacts.exists === true && Array.isArray(artifacts.files) && artifacts.files.some((file) => String(file.name) === 'stems/melody.wav')
+              ? div('', { key: 'mel' }, [
+                span('mwb-note', { key: 't' }, '你哼的那条旋律线（纯旋律轨，方便和哼唱对比）'),
+                h('audio', {
+                  key: 'a',
+                  className: 'mwb-audio is-clip',
+                  controls: true,
+                  preload: 'none',
+                  src: buildAudioUrl(current === null ? '' : current.slug, projectDirNow(), 'stems/melody.wav'),
+                  'aria-label': '试听旋律分轨',
+                }),
+              ])
+              : null,
           ])
         })(),
 

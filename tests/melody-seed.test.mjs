@@ -67,3 +67,32 @@ test("默认 seedSections='first' 只有一条种子警告", () => {
   const out = compose({ plan, melodySeed: [60, 62, 64, 67] })
   assert.equal(messages(out).filter((text) => text.includes('哼唱种子')).length, 1)
 })
+
+test('低频噪声音（如 36/43 = 65–98Hz）被丢掉，不再折成旋律音', () => {
+  const noisy = [36, 36, 60, 62, 64, 64, 64, 43, 62, 62, 60, 64]
+  // 36/36 是 65Hz 长音、43 是 98Hz 短促音——都来自呼吸/桌面震动
+  const durations = [0.10, 0.12, 0.57, 0.58, 0.22, 0.22, 0.23, 0.08, 0.13, 0.20, 0.40, 0.37]
+  const out = compose({ plan, melodySeed: noisy, melodySeedDur: durations, seedSections: 'first' })
+  const first = out.sections.find((section) => section.instrumental !== true)
+  const seeded = first.melody.filter((note) => note.syllable === '')
+  assert.ok(seeded.length > 0)
+  // 36 折成 59 才是 bug；这里要求第一个音来自 60（C4 附近）而不是噪声折算出来的音
+  const firstPc = ((seeded[0].midi % 12) + 12) % 12
+  assert.ok([0, 2, 4, 7].includes(firstPc), '首个音应来自 60/62/64/67，实际 ' + seeded[0].midi)
+  // 12 个音里 3 个是噪声（36/36/43），应只剩 9 个
+  assert.equal(seeded.length, 9, '噪声音应被丢弃，实际 ' + seeded.length)
+})
+
+test('给逐音时长时步长跟着哼唱节奏走，不给则回到等时值', () => {
+  const seed = [60, 62, 64, 67]
+  const fast = [0.2, 0.2, 0.2, 0.2]
+  const slow = [1.2, 1.2, 1.2, 1.2]
+  const sectionOf = (result) => result.sections.find((entry) => entry.instrumental !== true).melody.filter((note) => note.syllable === '')
+  const a = sectionOf(compose({ plan, melodySeed: seed, melodySeedDur: fast, seedSections: 'first' }))
+  const b = sectionOf(compose({ plan, melodySeed: seed, melodySeedDur: slow, seedSections: 'first' }))
+  assert.ok(a.length >= 2 && b.length >= 2)
+  const gapA = a[1].tick - a[0].tick
+  const gapB = b[1].tick - b[0].tick
+  assert.ok(gapB > gapA, '慢哼唱应得到更大的步长：' + gapA + ' vs ' + gapB)
+  assert.ok(gapA >= 120, '最小步长不低于十六分音符')
+})
