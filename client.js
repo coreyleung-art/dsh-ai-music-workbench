@@ -375,10 +375,11 @@ async function runSongChain(options) {
       : {},
     input.variantSeed === undefined || input.variantSeed === null ? {} : { variantSeed: Number(input.variantSeed) },
   )
+  const mixExtra = Object.assign({ topic: 'render', keepStems: true }, input.patches === undefined || input.patches === null ? {} : { patches: input.patches })
   const stages = [
     ['plan', { title: String(input.brief || '').slice(0, 40), brief: String(input.brief || ''), genre: input.genreId }, '① 生成蓝图'],
     ['compose', composeExtra, seed.length >= 2 ? '② 写和弦与旋律（哼唱种子）' : '② 写和弦与旋律'],
-    ['mix', { topic: 'render', keepStems: true }, '③ 渲染小样（含分轨）'],
+    ['mix', mixExtra, '③ 渲染小样（含分轨）'],
   ]
   const done = []
   let slug = input.slug
@@ -662,6 +663,9 @@ class MwbBoundary extends React.Component {
       const wantPlayRef = useRef(false)
       const [humResult, setHumResult] = useState(null)
       const [humAllSections, setHumAllSections] = useState(false)
+      const [humPatch, setHumPatch] = useState(() => {
+        try { return String(window.localStorage.getItem('music-hub:humPatch') || '') } catch { return '' }
+      })
       const [aceSec, setAceSec] = useState(30)
       const [tweakDouble, setTweakDouble] = useState(true)
       const [tweakHarmony, setTweakHarmony] = useState(true)
@@ -1050,6 +1054,7 @@ class MwbBoundary extends React.Component {
           seedSections: humAllSections === true ? 'vocal' : undefined,
           double: tweakDouble,
           harmony: tweakHarmony,
+          patches: humPatch === '' ? undefined : { melody: humPatch },
           variantSeed: freshVariantSeed(),
           onStage: (label) => setBusy(label),
         })
@@ -1828,6 +1833,10 @@ class MwbBoundary extends React.Component {
           ]),
           div('mwb-row', { key: 'hum' }, [
             check(humAllSections, setHumAllSections, '副歌也跟随哼唱（每种歌唱段落各用一次）'),
+          div('mwb-row', { key: 'hum-inst' }, [
+            span('mwb-note', { key: 'l' }, '哼唱旋律主奏乐器：'),
+            selectBox(humPatch, pickHumPatch, [{ value: '', label: '乐器：默认（现代主音）' }].concat(humPatches().map((item) => ({ value: String(item.id), label: String(item.label) })))),
+          ]),
             button('哼唱 → 候选旋律', analyzeHum, { small: true, disabled: busy !== '' }),
             button('照这个旋律作曲', composeFromHum, { small: true, primary: true, disabled: humResult === null || current === null || busy !== '' }),
           ]),
@@ -2476,11 +2485,19 @@ class MwbBoundary extends React.Component {
         if (seed.length < 2) { setError('哼唱只识别到 ' + String(seed.length) + ' 个音，太短了'); return }
         setError('')
         run('compose', { slug: current.slug, melodySeed: seed, melodySeedDur: humResult !== null && Array.isArray(humResult.melodyDur) ? humResult.melodyDur : undefined, seedSections: humAllSections === true ? 'vocal' : 'first', double: tweakDouble, harmony: tweakHarmony }, '照哼唱作曲').then((result) => {
-          if (result.ok === true) {
-            setNotice('主歌旋律已按哼唱重写：' + String(seed.length) + ' 个音')
+          if (result.ok !== true) return
+          setNotice('主歌旋律已按哼唱重写：' + String(seed.length) + ' 个音')
+          if (humPatch === '') {
             openProject(current.slug)
             loadArtifacts()
+            return
           }
+          return run('mix', { slug: current.slug, topic: 'render', keepStems: false, patches: { melody: humPatch } }, '用所选乐器渲染').then((rendered) => {
+            if (rendered.ok !== true) return
+            setNotice('已按哼唱重写并用「' + humPatchLabel() + '」渲染：' + String(rendered.render && rendered.render.measurement ? rendered.render.measurement.integrated : '?') + ' LUFS')
+            openProject(current.slug)
+            loadArtifacts()
+          })
         })
       }
 
@@ -2516,6 +2533,22 @@ class MwbBoundary extends React.Component {
           setInputNote('读设备列表失败')
           return []
         })
+      }
+
+      function pickHumPatch(value) {
+        const next = String(value || '')
+        setHumPatch(next)
+        try { window.localStorage.setItem('music-hub:humPatch', next) } catch { /* 忽略 */ }
+        setNotice(next === '' ? '哼唱主奏乐器：跟随默认' : '哼唱主奏乐器：' + next)
+      }
+
+      function humPatches() {
+        return patchList.filter((item) => ['lead', 'air', 'pluck'].includes(String(item.family)))
+      }
+
+      function humPatchLabel() {
+        const found = humPatches().find((item) => item.id === humPatch)
+        return found === undefined ? '默认（现代主音）' : String(found.label)
       }
 
       function pickInput(deviceId) {
@@ -3090,6 +3123,11 @@ class MwbBoundary extends React.Component {
             humResult === null
               ? span('mwb-note', { key: 'h' }, voicePath.trim() === '' ? '录完会自动上传；也可以直接填音频路径' : '已就绪：' + voicePath.trim().split(/[\\/]/).pop())
               : span('mwb-note', { key: 'h2' }, '哼唱识别到 ' + String((humResult.melody || []).length) + ' 个音，平均误差 ' + String(humResult.averageError) + ' 半音'),
+          ]),
+          div('mwb-simple-row', { key: 'inst' }, [
+            span('mwb-note', { key: 'l' }, '这条旋律由谁演奏：'),
+            selectBox(humPatch, pickHumPatch, [{ value: '', label: '乐器：默认（现代主音）' }].concat(humPatches().map((item) => ({ value: String(item.id), label: String(item.label) })))),
+            span('mwb-note', { key: 'cur' }, '当前：' + humPatchLabel()),
           ]),
           div('mwb-simple-row', { key: 'ace' }, [
             span('mwb-note', { key: 'l' }, 'ACE-Step 真音色（CPU 推理，10 秒约 2–3 分钟）：'),

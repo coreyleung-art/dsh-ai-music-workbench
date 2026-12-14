@@ -137,6 +137,8 @@ checks.push(['take ops live in the header above the player (delete stays visible
 checks.push(['take rows use our own player (no browser audio kebab menu)', code.includes("button(takePlaying === String(take.id) ? '⏸ 停止' : '▶ 试听'")])
 checks.push(['deleting the playing take stops the audio', code.includes('if (takePlaying === String(payload.id)) stopTake()')])
 checks.push(['a fixed stop button is shown while a take plays', code.includes("button('⏹ 停止播放', stopTake")])
+checks.push(['hum instrument picker exists (after humming, choose what plays the melody)', code.includes('这条旋律由谁演奏') && code.includes('function pickHumPatch(')])
+checks.push(['hum instrument choice is passed into the song chain', code.includes("patches: humPatch === '' ? undefined : { melody: humPatch }")])
 checks.push(['rail scrolls on its own', code.includes('max-height:calc(100vh - 96px);overflow-y:auto')])
 for (const [label, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + label)
 if (!checks.every(([, ok]) => ok)) process.exitCode = 1
