@@ -190,6 +190,16 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
     - 右栏「生成的片段 · N」逐条列出 take：`take-02 · 时间 · -16.4 LUFS · 种子 4021` + 原生播放器
       （`GET /music-hub/audio?slug=&file=takes/take-02.wav`，支持 Range）。
     - 实测（临时工程，已删）：同工程两次 render 得到 `take-01`/`take-02`，sha1 分别为 `18671cc29173` 与 `7b6cde196c9f` —— 内容确实不同。
+27. **片段管理：可删、可设为当前、可 A/B 对比**：
+    - 后端 `take` 动作扩到 4 个：`list / add / remove / promote`（`promote` 把 `takes/take-NN.wav` 复制回 `mix.wav`）。
+      **注意**：`remove/promote` 调用时不带 `take` 对象，所以列表兜底判断必须先放行它们
+      （`explicitAction` 守卫），否则会静默掉回 list —— 这个坑已踩过并写单测。
+    - take 编号改成「已有最大编号 + 1」，删掉中间某条后新片不会撞号；删除会连 `takes/*.wav` 文件一起删；
+      两种操作都写一条 `stage:'take'` 的 trace。
+    - 右栏每条片段：`设为 A / 设为 B / 设为当前 / 删除` + 原生播放器；
+      下方 A/B 对比播放器切边时保留 `currentTime` 与播放状态（同一进度听差别）。
+    - 实测：promote take-01 后 `mix.wav` 的 sha1 从 `8268…` 变成 `15e9…`（= take-01）；
+      remove take-02 后 `takes/` 只剩 take-01.wav，trace 尾部出现 `take promote` / `take remove`。
 
 ## 4. 已知丢失、待重建（按优先级）
 

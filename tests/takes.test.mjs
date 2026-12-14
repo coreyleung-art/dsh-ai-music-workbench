@@ -44,3 +44,23 @@ test('渲染会另存一份 take，不覆盖历史', () => {
   assert.ok(index.includes('found.project.takes.push(take)'), 'take 没记进工程')
   assert.ok(index.includes("take: take === null ? null : take.id"), 'render trace 没带 take id')
 })
+
+test('take 可删除、可设为当前（不给 take 对象时也要走对分支）', () => {
+  const index = readFileSync('index.js', 'utf8')
+  assert.ok(index.includes("args.takeAction === 'remove'"), '缺 remove 分支')
+  assert.ok(index.includes("args.takeAction === 'promote'"), '缺 promote 分支')
+  assert.ok(index.includes('rmSync(file, { force: true })'), 'remove 没删文件')
+  assert.ok(index.includes("copyFileSync(source, join(dir, 'mix.wav'))"), 'promote 没覆盖 mix.wav')
+  assert.ok(index.includes('const explicitAction = args.takeAction'), '缺"不给 take 对象也能 remove/promote"的守卫')
+  assert.ok(index.includes("recordTrace(found.project, { stage: 'take'"), 'take 操作没进生产记录')
+})
+
+test('A/B 对比：保留进度切边，行内提供 A/B/设为当前/删除', () => {
+  assert.ok(code.includes('compareTimeRef.current = Number(audio.currentTime)'), '切边时没记进度')
+  assert.ok(code.includes('try { audio.currentTime = compareTimeRef.current }'), '切边后没恢复进度')
+  assert.ok(code.includes("设为 A"), '缺设为 A')
+  assert.ok(code.includes("设为 B"), '缺设为 B')
+  assert.ok(code.includes("设为当前"), '缺设为当前')
+  assert.ok(code.includes("takeAction: 'promote'"), '没有调 promote')
+  assert.ok(code.includes("takeAction: 'remove'"), '没有调 remove')
+})

@@ -79,6 +79,7 @@ window.__ModuleLoader__.load({
   '.mwb-mode-fab-ico{font-size:12px;color:var(--mwb-accent)}',
   '.mwb-mode-fab-arrow{font-size:12px;color:var(--mwb-ink-2);opacity:.8}',
   '.mwb-mode-fab-txt{letter-spacing:.02em}',
+  '.mwb-compare{display:flex;flex-direction:column;gap:8px;padding:8px;border:1px dashed var(--mwb-accent);border-radius:10px}',
   '.mwb-take-row{display:flex;flex-direction:column;gap:4px;padding:4px 0}',
   '.mwb-take-id{font-size:12px;font-family:ui-monospace,monospace;color:var(--mwb-accent)}',
   '.mwb-trace-card{display:flex;flex-direction:column;gap:8px;border:1px solid var(--mwb-line);border-radius:10px;padding:12px;background:var(--mwb-panel)}',
@@ -655,6 +656,12 @@ class MwbBoundary extends React.Component {
       const [tweakVoicing, setTweakVoicing] = useState('')
       const [tweakHumanize, setTweakHumanize] = useState('')
       const [tweakSeed, setTweakSeed] = useState(true)
+      const [compareA, setCompareA] = useState('')
+      const [compareB, setCompareB] = useState('')
+      const [compareSide, setCompareSide] = useState('A')
+      const [comparePlaying, setComparePlaying] = useState(false)
+      const compareRef = useRef(null)
+      const compareTimeRef = useRef(0)
       const [clips, setClips] = useState([])
 
       const [title, setTitle] = useState('Neon Mile')
@@ -2182,6 +2189,29 @@ class MwbBoundary extends React.Component {
         ])
       }
 
+      function takeAction(payload, label) {
+        if (current === null || busy !== '') return
+        setError('')
+        run('take', Object.assign({ slug: current.slug }, payload), label).then((result) => {
+          if (result.ok !== true) return
+          setTakes(Array.isArray(result.takes) ? result.takes : [])
+          if (payload.takeAction === 'promote') setNotice('已把 ' + String(payload.id) + ' 设为当前：mix.wav 换成它了')
+          if (payload.takeAction === 'remove') setNotice('已删除片段 ' + String(payload.id))
+          loadArtifacts()
+          openProject(current.slug)
+        })
+      }
+
+      function switchCompare(side) {
+        if (side === compareSide) return
+        const audio = compareRef.current
+        if (audio !== null && audio !== undefined) {
+          compareTimeRef.current = Number(audio.currentTime) || 0
+          setComparePlaying(audio.paused !== true)
+        }
+        setCompareSide(side)
+      }
+
       function rerunWithTweaks() {
         if (current === null || busy !== '') return
         const seed = tweakSeed === true && humResult !== null && Array.isArray(humResult.melody)
@@ -2205,6 +2235,18 @@ class MwbBoundary extends React.Component {
           })
         })
       }
+
+      useEffect(() => {
+        const audio = compareRef.current
+        if (audio === null || audio === undefined || compareA === '') return
+        try { audio.currentTime = compareTimeRef.current } catch { /* 忽略 */ }
+        if (comparePlaying === true) {
+          const played = audio.play()
+          if (played !== null && played !== undefined && typeof played.then === 'function') {
+            played.then(() => setComparePlaying(true)).catch(() => setComparePlaying(false))
+          }
+        }
+      }, [compareSide, compareA, compareB])
 
       function selectArtifact(name) {
         const file = String(name)
@@ -2546,8 +2588,10 @@ class MwbBoundary extends React.Component {
           : div('mwb-trace-card', { key: 'takes' }, [
             div('mwb-cardtitle', { key: 't' }, '生成的片段 · ' + String(current.project.takes.length)),
             ...current.project.takes.slice().reverse().map((take) => div('mwb-take-row', { key: String(take.id) }, [
-              span('mwb-take-id', { key: 'i' }, String(take.id)),
-              span('mwb-note', { key: 'm' }, stampOf(Date.parse(String(take.createdAt || ''))) + (take.loudness && take.loudness.integrated !== undefined ? ' · ' + String(take.loudness.integrated) + ' LUFS' : '') + (take.seed !== null && take.seed !== undefined ? ' · 种子 ' + String(take.seed) : '')),
+              div('mwb-row', { key: 'hdr' }, [
+                span('mwb-take-id', { key: 'i' }, String(take.id)),
+                span('mwb-note', { key: 'm' }, stampOf(Date.parse(String(take.createdAt || ''))) + (take.loudness && take.loudness.integrated !== undefined ? ' · ' + String(take.loudness.integrated) + ' LUFS' : '') + (take.seed !== null && take.seed !== undefined ? ' · 种子 ' + String(take.seed) : '')),
+              ]),
               h('audio', {
                 key: 'a',
                 className: 'mwb-audio is-clip',
@@ -2556,7 +2600,34 @@ class MwbBoundary extends React.Component {
                 src: buildAudioUrl(current.slug, projectDirNow(), String(take.audioPath || '')),
                 'aria-label': '试听 ' + String(take.id),
               }),
+              div('mwb-row', { key: 'ops' }, [
+                button(compareA === String(take.id) ? 'A ✓' : '设为 A', () => setCompareA(String(take.id)), { small: true, ghost: true, disabled: busy !== '' }),
+                button(compareB === String(take.id) ? 'B ✓' : '设为 B', () => setCompareB(String(take.id)), { small: true, ghost: true, disabled: busy !== '' }),
+                button('设为当前', () => takeAction({ takeAction: 'promote', id: String(take.id) }, '设为当前'), { small: true, disabled: busy !== '' }),
+                button('删除', () => takeAction({ takeAction: 'remove', id: String(take.id) }, '删除片段'), { small: true, danger: true, disabled: busy !== '' }),
+              ]),
             ])),
+            compareA === '' || compareB === ''
+              ? span('mwb-note', { key: 'cmp-hint' }, '把两条片段分别设成 A / B，就能在同一进度上对比：')
+              : div('mwb-compare', { key: 'compare' }, [
+                div('mwb-row', { key: 'row' }, [
+                  button('听 A · ' + compareA, () => switchCompare('A'), { small: true, primary: compareSide === 'A', disabled: busy !== '' }),
+                  button('听 B · ' + compareB, () => switchCompare('B'), { small: true, primary: compareSide === 'B', disabled: busy !== '' }),
+                  span('mwb-note', { key: 'pos' }, '切换时保留进度；' + (comparePlaying === true ? '继续播放' : '从当前位置继续')),
+                ]),
+                h('audio', {
+                  key: 'cmp-audio',
+                  ref: compareRef,
+                  className: 'mwb-audio is-clip',
+                  controls: true,
+                  preload: 'none',
+                  src: buildAudioUrl(current.slug, projectDirNow(), String((current.project.takes.find((take) => String(take.id) === (compareSide === 'A' ? compareA : compareB)) || {}).audioPath || 'mix.wav')),
+                  'aria-label': 'A/B 对比试听',
+                  onPlay: () => setComparePlaying(true),
+                  onPause: () => setComparePlaying(false),
+                  onEnded: () => setComparePlaying(false),
+                }),
+              ]),
           ]),
 
         // 生产记录：阶段 / 时间 / 参数

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { isAbsolute, join, resolve } from 'node:path'
-import { existsSync, mkdirSync, readFileSync, writeFileSync, createReadStream, statSync, readdirSync, copyFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, createReadStream, statSync, readdirSync, copyFileSync, rmSync } from 'node:fs'
 import { buildPrompts, renderPromptMarkdown } from './lib/prompt.js'
 import { buildPlan, genreList, slugify } from './lib/plan.js'
 import { qcLyrics, renderLyricReport } from './lib/lyrics.js'
@@ -960,7 +960,9 @@ export async function runOperation(ctx, op, payload) {
       try {
         const takesDir = join(dir, 'takes')
         if (existsSync(takesDir) === false) mkdirSync(takesDir, { recursive: true })
-        const nextIndex = (Array.isArray(found.project.takes) ? found.project.takes : []).length + 1
+        const usedNumbers = (Array.isArray(found.project.takes) ? found.project.takes : [])
+          .map((entry) => Number(String(entry.id || '').replace(/[^0-9]/g, '')) || 0)
+        const nextIndex = Math.max(0, ...usedNumbers) + 1
         const takeId = 'take-' + String(nextIndex).padStart(2, '0')
         const takeRel = 'takes/' + takeId + '.wav'
         copyFileSync(rendered.mix.path, join(dir, takeRel))
@@ -1533,8 +1535,36 @@ export async function runOperation(ctx, op, payload) {
   if (op === 'take') {
     const found = requireProject(projectDir, args.slug)
     if (found.error !== undefined) return found.error
-    if (args.takeAction === 'list' || args.take === undefined) {
-      return { ok: true, projectDir, slug: found.slug, takes: found.project.takes || [] }
+    const takes = Array.isArray(found.project.takes) ? found.project.takes : []
+    const explicitAction = args.takeAction === 'remove' || args.takeAction === 'promote'
+    if (explicitAction !== true && (args.takeAction === 'list' || args.take === undefined)) {
+      return { ok: true, projectDir, slug: found.slug, takes }
+    }
+    if (args.takeAction === 'remove') {
+      const id = String(args.id || args.takeId || '')
+      const target = takes.find((entry) => String(entry.id) === id)
+      if (target === undefined) return { ok: false, error: '没有这个片段：' + id }
+      const dir = projectRoot(projectDir, found.slug)
+      try {
+        const file = join(dir, String(target.audioPath || ''))
+        if (existsSync(file)) rmSync(file, { force: true })
+      } catch { /* 文件删不掉也把记录移除 */ }
+      found.project.takes = takes.filter((entry) => String(entry.id) !== id)
+      recordTrace(found.project, { stage: 'take', action: 'remove', take: id })
+      saveProject(projectDir, found.slug, found.project)
+      return { ok: true, projectDir, slug: found.slug, takes: found.project.takes, removed: id }
+    }
+    if (args.takeAction === 'promote') {
+      const id = String(args.id || args.takeId || '')
+      const target = takes.find((entry) => String(entry.id) === id)
+      if (target === undefined) return { ok: false, error: '没有这个片段：' + id }
+      const dir = projectRoot(projectDir, found.slug)
+      const source = join(dir, String(target.audioPath || ''))
+      if (existsSync(source) === false) return { ok: false, error: '片段文件不见了：' + String(target.audioPath || '') }
+      copyFileSync(source, join(dir, 'mix.wav'))
+      recordTrace(found.project, { stage: 'take', action: 'promote', take: id })
+      saveProject(projectDir, found.slug, found.project)
+      return { ok: true, projectDir, slug: found.slug, takes, promoted: id }
     }
     const added = addTake(projectDir, found.slug, args.take)
     if (added.ok !== true) return added
@@ -1690,8 +1720,9 @@ function toolDefinition(ctx) {
         seconds: { type: 'number', description: 'voice：分析前多少秒，默认 20，最多 60' },
         path: { type: 'string', description: 'audio：音频文件路径（相对项目目录或绝对）' },
         delivery: { type: 'object', additionalProperties: true, description: 'delivery：元数据/分账/披露/封面' },
-        takeAction: { type: 'string', enum: ['add', 'list'], description: 'take：默认 list' },
+        takeAction: { type: 'string', enum: ['add', 'list', 'remove', 'promote'], description: 'take：list 列出 / add 追加 / remove 删除片段 / promote 把片段设为当前 mix.wav' },
         take: { type: 'object', additionalProperties: true, description: 'take：{ engine, model, seed, audioPath, promptHash, note, keep }' },
+        id: { type: 'string', description: 'take remove/promote：片段 id，例如 take-02' },
       },
       additionalProperties: false,
     },
