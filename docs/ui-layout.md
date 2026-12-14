@@ -80,6 +80,11 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
    - `projectRootOf(current, fallback)` → 根目录（剥掉 `/.music-hub/<slug>`）
    - `buildArtifactsUrl/buildAudioUrl(slug, root, file)` → 带 `project=` 查询参数
 6. **错误边界** `MwbBoundary` 包住 `Panel`：渲染崩了显示 `面板渲染出错：<消息>` + 堆栈前 900 字，不再白屏。
+7. **读数就地编辑**：走带四个读数渲染成 `.mwb-readout.is-clickable` 按钮（无工程时 `disabled`），
+   点击进入 `.mwb-readout.is-editing` 输入框；`Enter` 或失焦提交、`Escape` 取消。
+   提交走纯函数 `buildPlanOverride(shellPlan, shellSpec, {label, value})` 校验（BPM 40–220 整数、
+   KEY 形如 `F# minor`、METER 形如 `4/4`），再以 `plan` op 写回——**标题不变 → slug 不变 → 合并回同一工程**，
+   并带回当前 `structure` 以免改动编排。成功后在简单/专业两种模式下都显示 `notice`。
 
 ## 4. 已知丢失、待重建（按优先级）
 
@@ -89,7 +94,7 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
 |---|---|---|
 | ~~P0~~ | ~~简单模式（一句话做歌 + 一键产物卡）~~ | ✅ 已恢复（`v0.3.0-simple`）：`.mwb-simple`、`is-simple`、模式切换 |
 | P1 | 走带条压缩为一行 + 「工程 ▾」弹层 | 简单模式下走带已省略工具栏；专业模式仍占两行 |
-| P1 | BPM / KEY / METER 点开就地编辑 | `.mwb-readout is-clickable` + `.mwb-readout-input` |
+| ~~P1~~ | ~~BPM / KEY / METER 点开就地编辑~~ | ✅ 已做（`v0.4.0-readout`）：点读数 → 输入框 → Enter/失焦提交 → `plan` 合并回同一工程 |
 | P1 | 步骤条（方向→蓝图→作曲→渲染）+ 点击跳转 | `.mwb-steps` |
 | P2 | 节拍器 / 循环区间 | 走带右侧开关 |
 | P2 | 片段删除、播放条 | 时间轴与 rail |
