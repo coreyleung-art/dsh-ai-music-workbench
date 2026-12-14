@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
   '.mwb-recent{display:flex;flex-direction:column;gap:4px;margin:6px 0}',
   '.mwb-recent-item{appearance:none;border:1px solid var(--mwb-line);background:var(--mwb-panel-2);color:var(--mwb-ink);font:inherit;font-size:12px;padding:6px 8px;border-radius:8px;text-align:left;cursor:pointer}',
   '.mwb-recent-item:hover{border-color:var(--mwb-accent)}',
-  ':root{--mwb-accent:var(--dsw-alias-brand-primary,#e0a44a);--mwb-ink:var(--dsw-alias-label-primary,#f2efe9);--mwb-ink-2:var(--dsw-alias-label-secondary,#a8a49c);--mwb-line:var(--dsw-alias-border-l1,#2e2b27);--mwb-panel:var(--dsw-alias-bg-layer-1,#171614);--mwb-panel-2:var(--dsw-alias-bg-layer-2,#1e1c19);--mwb-panel-3:var(--dsw-alias-bg-layer-3,#242019);--mwb-accent-weak:var(--dsw-alias-border-brand,#8a6a33);--mwb-shadow-fab:0 6px 20px #00000061,0 1px 0 #ffffff0a inset;--mwb-shadow-fab-active:0 2px 8px #0000006b;--mwb-radius:10px;--mwb-gap:12px}',
+  ':root{--mwb-accent:var(--dsw-alias-brand-primary,#e0a44a);--mwb-ink:var(--dsw-alias-label-primary,#f2efe9);--mwb-ink-2:var(--dsw-alias-label-secondary,#a8a49c);--mwb-line:var(--dsw-alias-border-l1,#2e2b27);--mwb-panel:var(--dsw-alias-bg-layer-1,#171614);--mwb-panel-2:var(--dsw-alias-bg-layer-2,#1e1c19);--mwb-panel-3:var(--dsw-alias-bg-layer-3,#242019);--mwb-accent-weak:var(--dsw-alias-border-brand,#8a6a33);--mwb-shadow-fab:0 6px 20px #00000061,0 1px 0 #ffffff0a inset;--mwb-shadow-fab-active:0 2px 8px #0000006b;--mwb-danger:var(--dsw-alias-label-error,#e06c5a);--mwb-ok:var(--dsw-alias-label-success,#6fbf73);--mwb-radius:10px;--mwb-gap:12px}',
   '.mwb-root{display:grid;grid-template-columns:auto minmax(0,1fr) clamp(200px,15vw,300px);grid-template-rows:auto minmax(0,1fr) auto;gap:var(--mwb-gap);padding:12px 16px 16px;background:var(--mwb-panel);color:var(--mwb-ink);min-height:100%;width:100%;max-width:none;box-sizing:border-box}',
   '@media (min-width:1800px){.mwb-root{grid-template-columns:auto minmax(0,1fr) clamp(260px,16vw,340px);gap:14px}}',
   '.mwb-transport{grid-column:1/-1;display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:linear-gradient(180deg,var(--mwb-panel-2),var(--mwb-panel))}',
@@ -79,6 +79,18 @@ window.__ModuleLoader__.load({
   '.mwb-mode-fab-ico{font-size:12px;color:var(--mwb-accent)}',
   '.mwb-mode-fab-arrow{font-size:12px;color:var(--mwb-ink-2);opacity:.8}',
   '.mwb-mode-fab-txt{letter-spacing:.02em}',
+  '.mwb-meter{display:flex;align-items:center;gap:8px}',
+  '.mwb-meter-segs{display:flex;align-items:flex-end;gap:2px;height:12px}',
+  '.mwb-meter-seg{width:4px;height:100%;border-radius:1px;background:var(--mwb-line)}',
+  '.mwb-meter-seg.is-on{background:var(--mwb-ok)}',
+  '.mwb-meter-seg.is-on.is-hot{background:var(--mwb-danger)}',
+  '.mwb-meter-time{font-size:12px;color:var(--mwb-ink-2);font-variant-numeric:tabular-nums}',
+  '.mwb-artifact-pick{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;padding:2px 0;color:var(--mwb-ink);font-size:12px;text-align:left;cursor:pointer;border-radius:6px}',
+  '.mwb-artifact-pick:hover{color:var(--mwb-accent)}',
+  '.mwb-artifact-pick:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:2px}',
+  '.mwb-artifact-pick-dot{font-size:10px;color:var(--mwb-accent)}',
+  '.mwb-artifact-row.is-selected{border-bottom-color:var(--mwb-accent)}',
+  '.mwb-artifact-row.is-selected .mwb-artifact-name{color:var(--mwb-accent)}',
   '.mwb-pre{white-space:pre-wrap;font-size:11px;line-height:1.6;color:var(--mwb-ink-2);background:var(--mwb-panel);border:1px solid var(--mwb-line);border-radius:8px;padding:8px;margin:6px 0 0;max-height:180px;overflow:auto}',
   '.mwb-popover .mwb-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}',
   '.mwb-transport-name{font-size:13px;font-weight:600;letter-spacing:.01em}',
@@ -374,6 +386,13 @@ function keyToScaleTonic(keyText) {
   return { scale, tonicPc: ((tonic % 12) + 12) % 12 }
 }
 
+// 麦克风 RMS → 0..1 电平（×3.4 是为了让小音量也看得见，再夹到 1）
+function meterLevel(rms) {
+  const value = Number(rms)
+  if (Number.isFinite(value) !== true || value <= 0) return 0
+  return Math.min(1, value * 3.4)
+}
+
 function formatClock(seconds) {
   const total = Math.max(0, Math.round(Number(seconds) || 0))
   const minutes = Math.floor(total / 60)
@@ -564,8 +583,13 @@ class MwbBoundary extends React.Component {
       const audioRef = useRef(null)
       const [recording, setRecording] = useState(false)
       const recorderRef = useRef(null)
+      const meterRef = useRef(null)
+      const wantPlayRef = useRef(false)
       const [humResult, setHumResult] = useState(null)
       const [humAllSections, setHumAllSections] = useState(false)
+      const [level, setLevel] = useState(0)
+      const [recSecs, setRecSecs] = useState(0)
+      const [selectedFile, setSelectedFile] = useState('')
       const [clips, setClips] = useState([])
 
       const [title, setTitle] = useState('Neon Mile')
@@ -1646,7 +1670,7 @@ class MwbBoundary extends React.Component {
             field('参考人声路径', inputBox(voicePath, setVoicePath, '一段干声人声，2–20 秒')),
           div('mwb-row', { key: 'record' }, [
             button(recording === true ? '停止录音' : '开始录音（哼唱 / 人声）', recording === true ? stopRecording : startRecording, { small: true, primary: recording !== true }),
-            span('mwb-note', { key: 'rec' }, recording === true ? '录音中……再点一次结束' : '录完自动上传并填进上面的路径'),
+            recording === true ? levelMeter() : span('mwb-note', { key: 'rec' }, '录完自动上传并填进上面的路径'),
           ]),
           div('mwb-row', { key: 'hum' }, [
             check(humAllSections, setHumAllSections, '副歌也跟随哼唱（每种歌唱段落各用一次）'),
@@ -2022,6 +2046,13 @@ class MwbBoundary extends React.Component {
         })
       }
 
+      function selectArtifact(name) {
+        const file = String(name)
+        setSelectedFile(file)
+        setNotice('已选中产物 ' + file + '：底部播放条放的就是这一段')
+        wantPlayRef.current = true
+      }
+
       function analyzeHum() {
         const target = voicePath.trim()
         if (target === '') { setError('先录一段哼唱，或填一个音频路径'); return }
@@ -2053,6 +2084,65 @@ class MwbBoundary extends React.Component {
         return 'hum-' + stamp + '.webm'
       }
 
+      // 录音时把麦克风接到 AnalyserNode，实时算 RMS 驱动电平条——让"正在录"看得见
+      function startMeter(stream) {
+        const Ctx = typeof window !== 'undefined' && window !== null ? (window.AudioContext || window.webkitAudioContext) : null
+        if (typeof Ctx !== 'function') return
+        try {
+          const ctx = new Ctx()
+          const source = ctx.createMediaStreamSource(stream)
+          const analyser = ctx.createAnalyser()
+          analyser.fftSize = 1024
+          source.connect(analyser)
+          const data = new Uint8Array(analyser.fftSize)
+          const startedAt = Date.now()
+          const tick = () => {
+            analyser.getByteTimeDomainData(data)
+            let sum = 0
+            for (let index = 0; index < data.length; index += 1) {
+              const value = (data[index] - 128) / 128
+              sum += value * value
+            }
+            setLevel(meterLevel(Math.sqrt(sum / data.length)))
+            setRecSecs(Math.round((Date.now() - startedAt) / 1000))
+            if (meterRef.current !== null) meterRef.current.raf = requestAnimationFrame(tick)
+          }
+          meterRef.current = { ctx, raf: requestAnimationFrame(tick) }
+          setRecSecs(0)
+          setLevel(0)
+        } catch { /* 电平表失败不影响录音本身 */ }
+      }
+
+      function stopMeter() {
+        const meter = meterRef.current
+        meterRef.current = null
+        setLevel(0)
+        setRecSecs(0)
+        if (meter === null) return
+        cancelAnimationFrame(meter.raf)
+        try { meter.ctx.close() } catch { /* 忽略 */ }
+      }
+
+      function levelMeter() {
+        const segments = 16
+        const lit = Math.round(level * segments)
+        return div('mwb-meter', {
+          key: 'meter',
+          role: 'meter',
+          'aria-label': '麦克风输入电平',
+          'aria-valuemin': '0',
+          'aria-valuemax': '100',
+          'aria-valuenow': String(Math.round(level * 100)),
+          'aria-valuetext': '输入电平 ' + String(Math.round(level * 100)) + '%',
+        }, [
+          div('mwb-meter-segs', { key: 'segs' }, Array.from({ length: segments }, (unused, index) => span(
+            'mwb-meter-seg' + (index < lit ? ' is-on' : '') + (index >= segments - 3 ? ' is-hot' : ''),
+            { key: 'seg' + String(index) },
+          ))),
+          span('mwb-meter-time', { key: 't', 'aria-live': 'polite' }, '● 录制中 ' + formatClock(recSecs)),
+        ])
+      }
+
       function startRecording() {
         setError('')
         const devices = typeof navigator !== 'undefined' && navigator !== null && navigator.mediaDevices ? navigator.mediaDevices : null
@@ -2067,6 +2157,7 @@ class MwbBoundary extends React.Component {
           recorder.ondataavailable = (event) => { if (event.data && event.data.size > 0) chunks.push(event.data) }
           recorder.onstop = () => {
             clearTimeout(autoStop)
+            stopMeter()
             stream.getTracks().forEach((track) => { try { track.stop() } catch { /* 忽略 */ } })
             const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
             blob.arrayBuffer()
@@ -2088,6 +2179,7 @@ class MwbBoundary extends React.Component {
           }
           recorder.start()
           recorderRef.current = recorder
+          startMeter(stream)
           setRecording(true)
         }).catch((error) => {
           setError('拿不到麦克风：' + String(error && error.message ? error.message : error))
@@ -2229,6 +2321,12 @@ class MwbBoundary extends React.Component {
           ])
         })
 
+      // 选中的产物决定底部播放条放哪一段；rail 也要用它标选中态，所以在 rail 之前算
+      const wavNames = artifacts !== null && artifacts !== undefined && artifacts.exists === true && Array.isArray(artifacts.files)
+        ? artifacts.files.filter((file) => /\.wav$/i.test(String(file && file.name))).map((file) => String(file.name))
+        : []
+      const mixName = selectedFile !== '' && wavNames.includes(selectedFile) ? selectedFile : (wavNames.length > 0 ? wavNames[0] : '')
+
       const rail = div('aside', { key: 'rail', className: 'mwb-rail', 'aria-label': '产物与轨道' }, [
         div('mwb-rail-title', { key: 'pt' }, '产物'),
         artifacts === null || artifacts.exists !== true
@@ -2244,8 +2342,19 @@ class MwbBoundary extends React.Component {
           ])
           : div('', { key: 'pb' }, [
             div('mwb-note mwb-path', { key: 'dir' }, String(artifacts.dir || '')),
-            ...(Array.isArray(artifacts.files) ? artifacts.files : []).filter((file) => /\.wav$/i.test(file.name)).slice(0, 3).map((file) => div('mwb-artifact-row', { key: 'ar-' + file.name }, [
-              span('mwb-artifact-name', { key: 'n' }, String(file.name) + ' · ' + String(Math.max(1, Math.round(file.bytes / 1024))) + 'KB'),
+            ...(Array.isArray(artifacts.files) ? artifacts.files : []).filter((file) => /\.wav$/i.test(file.name)).slice(0, 3).map((file) => div('mwb-artifact-row' + (mixName === String(file.name) ? ' is-selected' : ''), { key: 'ar-' + file.name }, [
+              h('button', {
+                key: 'pick',
+                type: 'button',
+                className: 'mwb-artifact-pick',
+                'aria-pressed': mixName === String(file.name),
+                'aria-label': '选中产物 ' + String(file.name) + '，用底部播放条试听',
+                title: '点一下：底部播放条换成这一段',
+                onClick: () => selectArtifact(String(file.name)),
+              }, [
+                span('mwb-artifact-pick-dot', { key: 'd', 'aria-hidden': 'true' }, mixName === String(file.name) ? '●' : '○'),
+                span('mwb-artifact-name', { key: 'n' }, String(file.name) + ' · ' + String(Math.max(1, Math.round(file.bytes / 1024))) + 'KB'),
+              ]),
               h('audio', { key: 'a', className: 'mwb-audio is-artifact', controls: true, preload: 'none', src: buildAudioUrl(current.slug, projectDirNow(), String(file.name)), 'aria-label': '试听 ' + String(file.name) }),
             ])),
             ...(Array.isArray(artifacts.files) ? artifacts.files : []).filter((file) => /\.wav$/i.test(file.name) === false).slice(0, 4).map((file) => span('mwb-artifact', { key: 'f-' + file.name }, String(file.name) + ' · ' + String(Math.max(1, Math.round(file.bytes / 1024))) + 'KB')),
@@ -2283,9 +2392,24 @@ class MwbBoundary extends React.Component {
           ]))
       ))
 
-      const mixName = artifacts !== null && artifacts !== undefined && artifacts.exists === true && Array.isArray(artifacts.files)
-        ? String((artifacts.files.find((file) => /\.wav$/i.test(String(file && file.name))) || {}).name || '')
-        : ''
+      useEffect(() => {
+        const audio = audioRef.current
+        if (audio === null || audio === undefined) return
+        try { audio.pause() } catch { /* 忽略 */ }
+        try { audio.currentTime = 0 } catch { /* 忽略 */ }
+        setPlayhead(0)
+        setPlaying(false)
+        if (wantPlayRef.current !== true) return
+        wantPlayRef.current = false
+        let played = null
+        try { played = audio.play() } catch { played = null }
+        if (played !== null && played !== undefined && typeof played.then === 'function') {
+          played.then(() => setPlaying(true)).catch(() => setNotice('自动播放被拦了，点 ▶ 试听'))
+        } else {
+          setPlaying(true)
+        }
+      }, [mixName])
+
       const playerBar = mixName === '' ? null : div('mwb-player', { key: 'player' }, [
         h('audio', {
           key: 'audio',
@@ -2314,7 +2438,7 @@ class MwbBoundary extends React.Component {
           onClick: togglePlay,
         }, playing === true ? '⏸' : '▶'),
         span('mwb-player-time', { key: 't' }, formatClock(playhead) + ' / ' + formatClock(duration)),
-        span('mwb-player-name', { key: 'n' }, mixName),
+        span('mwb-player-name', { key: 'n' }, '正在放：' + mixName),
         loopOn === true ? span('mwb-player-loop', { key: 'loop' }, '循环 ' + String(loopFrom) + '–' + String(loopTo) + ' 小节') : null,
       ])
 
@@ -2352,6 +2476,7 @@ class MwbBoundary extends React.Component {
           ]),
           div('mwb-simple-row', { key: 'hum' }, [
             button(recording === true ? '停止录音' : '① 哼一段（3–5 个音）', recording === true ? stopRecording : startRecording, { small: true }),
+            recording === true ? levelMeter() : null,
             button('② 用哼唱生成一首歌', humSong, { small: true, disabled: busy !== '' }),
             humResult === null
               ? span('mwb-note', { key: 'h' }, voicePath.trim() === '' ? '录完会自动上传；也可以直接填音频路径' : '已就绪：' + voicePath.trim().split(/[\\/]/).pop())
@@ -2442,6 +2567,6 @@ class MwbBoundary extends React.Component {
     }
 
     return { inject: ['slots'], apply: apply, __internals: {
-        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildPlanOverride: buildPlanOverride, computeStepDone: computeStepDone, keyToScaleTonic: keyToScaleTonic, loopRangeSeconds: loopRangeSeconds, sectionStartSeconds: sectionStartSeconds, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
+        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildPlanOverride: buildPlanOverride, computeStepDone: computeStepDone, keyToScaleTonic: keyToScaleTonic, meterLevel: meterLevel, loopRangeSeconds: loopRangeSeconds, sectionStartSeconds: sectionStartSeconds, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
   },
 })
