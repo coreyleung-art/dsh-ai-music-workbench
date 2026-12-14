@@ -2125,6 +2125,7 @@ function createMusicRouteHandler(ctx) {
           bpm: Number(url.searchParams.get('bpm') || 108),
           meter: String(url.searchParams.get('meter') || '4/4'),
           bars: Number(url.searchParams.get('bars') || 1),
+          gapBeats: Number(url.searchParams.get('gap') || 0),
           accent: true,
         })
         if (built.ok !== true) { sendJson(response, 400, { ok: false, error: built.error }); return }

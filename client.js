@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
   '.mwb-audio.is-artifact{height:32px;width:100%}',
   '.mwb-artifact{display:block;font-size:12px;padding:2px 0;border-bottom:1px dashed var(--mwb-line)}',
   '.mwb-note.is-error{color:#e06c5a;font-weight:600}',
-  '.mwb-root.is-simple{grid-template-columns:minmax(0,1fr) 240px;grid-template-rows:auto minmax(0,1fr)}',
+  '.mwb-root.is-simple{grid-template-columns:minmax(0,1fr) clamp(240px,18vw,340px);grid-template-rows:auto minmax(0,1fr)}',
   '.mwb-root.is-simple .mwb-nav,.mwb-root.is-simple .mwb-timeline{display:none}',
   '.mwb-simple{display:flex;flex-direction:column;gap:16px}',
   '.mwb-simple-hero{display:flex;flex-direction:column;gap:10px;padding:20px;border:1px solid var(--mwb-line);border-radius:14px;background:linear-gradient(180deg,var(--mwb-panel-2),var(--mwb-panel))}',
@@ -36,7 +36,8 @@ window.__ModuleLoader__.load({
   '.mwb-recent-item{appearance:none;border:1px solid var(--mwb-line);background:var(--mwb-panel-2);color:var(--mwb-ink);font:inherit;font-size:12px;padding:6px 8px;border-radius:8px;text-align:left;cursor:pointer}',
   '.mwb-recent-item:hover{border-color:var(--mwb-accent)}',
   ':root{--mwb-accent:var(--dsw-alias-brand-primary,#e0a44a);--mwb-ink:var(--dsw-alias-label-primary,#f2efe9);--mwb-ink-2:var(--dsw-alias-label-secondary,#a8a49c);--mwb-line:var(--dsw-alias-border-l1,#2e2b27);--mwb-panel:var(--dsw-alias-bg-layer-1,#171614);--mwb-panel-2:var(--dsw-alias-bg-layer-2,#1e1c19);--mwb-radius:10px;--mwb-gap:12px}',
-  '.mwb-root{display:grid;grid-template-columns:auto minmax(0,1fr) 200px;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--mwb-gap);padding:16px 16px 20px;background:var(--mwb-panel);color:var(--mwb-ink);min-height:100%;max-width:1440px;margin:0 auto;box-sizing:border-box}',
+  '.mwb-root{display:grid;grid-template-columns:auto minmax(0,1fr) clamp(200px,15vw,300px);grid-template-rows:auto minmax(0,1fr) auto;gap:var(--mwb-gap);padding:12px 16px 16px;background:var(--mwb-panel);color:var(--mwb-ink);min-height:100%;width:100%;max-width:none;box-sizing:border-box}',
+  '@media (min-width:1800px){.mwb-root{grid-template-columns:auto minmax(0,1fr) clamp(260px,16vw,340px);gap:14px}}',
   '.mwb-transport{grid-column:1/-1;display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:linear-gradient(180deg,var(--mwb-panel-2),var(--mwb-panel))}',
   '.mwb-toolbar-toggle{margin-left:auto;appearance:none;border:1px solid var(--mwb-line);border-radius:8px;background:var(--mwb-panel);color:var(--mwb-ink);font:inherit;font-size:12px;padding:6px 10px;cursor:pointer;white-space:nowrap}',
   '.mwb-toolbar-toggle:hover{border-color:var(--mwb-accent)}',
@@ -90,7 +91,7 @@ window.__ModuleLoader__.load({
   '.mwb-navitem:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:-2px}',
   '.mwb-navdot{width:6px;height:6px;border-radius:50%;background:var(--mwb-ink-2);flex:0 0 auto}',
   '.mwb-navitem[aria-selected=\"true\"] .mwb-navdot{background:var(--mwb-accent)}',
-  '.mwb-main{grid-row:2;min-width:0;display:flex;flex-direction:column;gap:12px;overflow:auto;padding-right:4px}',
+  '.mwb-main{grid-row:2;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:auto;padding-right:4px}',
   '.mwb-rail{grid-row:2;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2);align-self:start}',
   '.mwb-rail-title{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mwb-ink-2)}',
   '.mwb-track{display:flex;flex-direction:column;gap:4px}',
@@ -1978,8 +1979,12 @@ class MwbBoundary extends React.Component {
         if (metronome !== true) return undefined
         const tempo = Number(shellPlan.bpm) > 0 ? Number(shellPlan.bpm) : 108
         const meterId = (shellPlan.meter && shellPlan.meter.id) || '4/4'
+        // 循环打开时，节拍器跟循环区间同长，并在收尾留一拍，听起来就是"循环换气"
+        const looped = loopOn === true ? loopRangeSeconds({ from: loopFrom, to: loopTo }, tempo, meterId) : null
+        const bars = looped !== null && looped.ok === true ? Math.max(1, Number(loopTo) - Number(loopFrom) + 1) : 1
+        const gap = looped !== null && looped.ok === true ? 1 : 0
         // 播服务端生成的真实 WAV：同一份字节可下载试听，也能被单测验证波形
-        const src = '/music-hub/click?bpm=' + encodeURIComponent(String(tempo)) + '&meter=' + encodeURIComponent(meterId) + '&bars=1'
+        const src = '/music-hub/click?bpm=' + encodeURIComponent(String(tempo)) + '&meter=' + encodeURIComponent(meterId) + '&bars=' + String(bars) + '&gap=' + String(gap)
         let audio = null
         try {
           audio = new Audio(src)
@@ -1998,7 +2003,7 @@ class MwbBoundary extends React.Component {
           try { audio.pause() } catch { /* 忽略 */ }
           try { audio.src = '' } catch { /* 忽略 */ }
         }
-      }, [metronome, shellPlan.bpm])
+      }, [metronome, shellPlan.bpm, loopOn, loopFrom, loopTo])
 
       const transport = div('mwb-transport', { key: 'transport' }, [
         h('button', { key: 'play', type: 'button', className: 'mwb-play', 'aria-label': '走带（示意，不播放音频）', title: '走带（示意）' }, '▶'),

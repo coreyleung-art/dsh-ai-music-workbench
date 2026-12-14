@@ -68,6 +68,19 @@ test('非法参数被拒绝', () => {
   assert.match(buildClickWav({ bpm: 'x', meter: '4/4', bars: 1 }).error, /30–300/)
 })
 
+test('结尾留一拍：总时长多一拍，最后一拍位置是静音（循环换气）', () => {
+  const withGap = buildClickWav({ bpm: 120, meter: '4/4', bars: 1, gapBeats: 1 })
+  assert.equal(withGap.ok, true)
+  assert.equal(withGap.gapBeats, 1)
+  assert.equal(withGap.seconds, 2.5)
+  assert.ok(Math.abs(withGap.samples - 110250) <= 1, '实际 ' + withGap.samples)
+  const buffer = withGap.buffer
+  const at = (second) => Math.abs(buffer.readInt16LE(44 + Math.round(second * 44100) * 2))
+  assert.ok(at(0.002) > 3000, '第一拍应有声')
+  assert.ok(at(2.0) < 50, '留空拍应静音，实际 ' + at(2.0))
+  assert.match(buildClickWav({ bpm: 120, meter: '4/4', bars: 1, gapBeats: 99 }).error, /0–8/)
+})
+
 test('可以落盘给人听（写一份样例到 exports）', () => {
   const target = 'F:/AI-Music-Hub/exports/click-108-4bars.wav'
   const sample = buildClickWav({ bpm: 108, meter: '4/4', bars: 4 })
