@@ -958,7 +958,7 @@ export async function runOperation(ctx, op, payload) {
         stage: 'render',
         file: 'mix.wav',
         bytes: rendered.mix.bytes,
-        seconds: measurement.ok === true ? Math.round(Number(measurement.format.duration) || 0) : null,
+        seconds: measurement.ok === true ? Math.round(Number(measurement.format.durationSec) || 0) : null,
         sampleRate: measurement.ok === true ? Number(measurement.format.sampleRate) || null : null,
         integrated: measurement.ok === true ? measurement.loudness.integrated : null,
         engine: String(args.engine || 'synth'),
