@@ -304,13 +304,23 @@ export async function runOperation(ctx, op, payload) {
       let pitches = Array.isArray(args.pitches) ? args.pitches.map(Number) : null
       let traced = null
       if (pitches === null && args.path !== undefined && args.path !== null && String(args.path).trim() !== '') {
-        traced = notesFromFile(String(args.path), { minDurationSec: Number(args.minDurationSec) || 0.08 })
+        traced = notesFromFile(String(args.path), { minDurationSec: Number(args.minDurationSec) || 0.14 })
         if (traced.ok !== true) return traced
+        // 低频（< ~93Hz）是呼吸/桌面震动的误判，不是哼唱：先剔除，后面的调性判断和旋律都干净
+        const keptNotes = traced.notes.filter((note) => Number(note.midi) >= 42)
+        if (keptNotes.length >= 2) traced.notes = keptNotes
         pitches = traced.notes.map((note) => note.midi)
       }
       const report = intakeHumming(pitches === null ? [] : pitches, { scale: String(args.scale || 'major'), tonicPc: Number(args.tonicPc) || 0 })
       if (report.ok !== true) return report
-      const lines = ['# 哼唱 → 候选旋律', '', '- 提取轮廓：' + report.contour.join(' · '), '- 量化后：' + report.melody.map((note) => note.midi).join(' · '), '- 平均误差 ' + String(report.averageError) + ' 半音', '', '> ' + report.note]
+      const lines = ['# 哼唱 → 候选旋律', '',
+        '- 提取轮廓：' + report.contour.join(' · '),
+        '- 量化后：' + report.melody.map((note) => note.midi).join(' · '),
+        '- 平均误差 ' + String(report.averageError) + ' 半音',
+        report.detected === null ? '' : '- 听起来更像：' + ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][report.detected.tonicPc] + (report.detected.scaleId === 'natural-minor' ? ' 自然小调' : ' 大调') + '（平均 ' + String(report.detected.error) + ' 半音）' + (report.transposeSemitones === 0 ? '' : '；整体移 ' + String(report.transposeSemitones) + ' 半音对齐到工程调'),
+        report.modeMismatch === true ? '- 注意：哼唱是大调、工程是小调（或反过来）——调式不同会被吸附，失真会多一些' : '',
+        '',
+        '> ' + report.note].filter((line) => line !== '')
       const melodyDur = traced === null ? [] : report.melody.map((unused, index) => {
         const note = traced.notes[index]
         return note !== undefined && Number.isFinite(Number(note.durationSec)) ? Math.round(Number(note.durationSec) * 1000) / 1000 : 0.3
