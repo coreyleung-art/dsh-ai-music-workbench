@@ -2305,7 +2305,7 @@ class MwbBoundary extends React.Component {
         ]),
         rail,
         simpleMode === true ? null : timeline,
-        playerBar,
+        simpleMode === true ? null : playerBar,
       ])
     }
 
