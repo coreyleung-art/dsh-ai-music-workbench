@@ -532,6 +532,8 @@ class MwbBoundary extends React.Component {
       const [playhead, setPlayhead] = useState(0)
       const [duration, setDuration] = useState(0)
       const audioRef = useRef(null)
+      const [recording, setRecording] = useState(false)
+      const recorderRef = useRef(null)
 
       const [title, setTitle] = useState('Neon Mile')
       const [artist, setArtist] = useState('')
@@ -1562,6 +1564,10 @@ class MwbBoundary extends React.Component {
           div('mwb-note', { key: 'h' }, '解码前 20 秒做自相关基频、谱质心与谐噪比分析：得到音域、明暗、气声、颤音，并给出提示词片段与建议旋律音域。不是生物识别，也不做声音克隆。'),
           div('mwb-grid', { key: 'g' }, [
             field('参考人声路径', inputBox(voicePath, setVoicePath, '一段干声人声，2–20 秒')),
+          div('mwb-row', { key: 'record' }, [
+            button(recording === true ? '停止录音' : '开始录音（哼唱 / 人声）', recording === true ? stopRecording : startRecording, { small: true, primary: recording !== true }),
+            span('mwb-note', { key: 'rec' }, recording === true ? '录音中……再点一次结束' : '录完自动上传并填进上面的路径'),
+          ]),
           ]),
           div('mwb-row', { key: 'r' }, [
             button('分析', runVoice, { primary: true, disabled: busy !== '' }),
@@ -1902,6 +1908,56 @@ class MwbBoundary extends React.Component {
             openProject(current.slug)
           }
         })
+      }
+
+      function recordName() {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+        return 'hum-' + stamp + '.webm'
+      }
+
+      function startRecording() {
+        setError('')
+        const devices = typeof navigator !== 'undefined' && navigator !== null && navigator.mediaDevices ? navigator.mediaDevices : null
+        if (devices === null || typeof devices.getUserMedia !== 'function') { setError('这个环境拿不到麦克风（需要 https 或 localhost）'); return }
+        if (typeof MediaRecorder !== 'function') { setError('这个浏览器不支持 MediaRecorder'); return }
+        devices.getUserMedia({ audio: true }).then((stream) => {
+          const chunks = []
+          const recorder = new MediaRecorder(stream)
+          recorder.ondataavailable = (event) => { if (event.data && event.data.size > 0) chunks.push(event.data) }
+          recorder.onstop = () => {
+            stream.getTracks().forEach((track) => { try { track.stop() } catch { /* 忽略 */ } })
+            const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
+            blob.arrayBuffer()
+              .then((buffer) => fetch('/music-hub/upload?name=' + encodeURIComponent(recordName()), {
+                method: 'POST',
+                headers: { 'content-type': 'application/octet-stream' },
+                body: buffer,
+              }))
+              .then((response) => (response.ok ? response.json() : null))
+              .then((payload) => {
+                if (payload !== null && payload !== undefined && payload.ok === true) {
+                  setVoicePath(String(payload.path))
+                  setNotice('录音已保存到 ' + String(payload.rel) + '，可以点「分析声纹」了')
+                } else {
+                  setError('上传失败：' + String(payload && payload.error ? payload.error : '接口没返回'))
+                }
+              })
+              .catch(() => setError('上传失败：网络或接口不可用'))
+          }
+          recorder.start()
+          recorderRef.current = recorder
+          setRecording(true)
+        }).catch((error) => {
+          setError('拿不到麦克风：' + String(error && error.message ? error.message : error))
+        })
+      }
+
+      function stopRecording() {
+        const recorder = recorderRef.current
+        recorderRef.current = null
+        setRecording(false)
+        if (recorder === null || recorder === undefined) return
+        try { recorder.stop() } catch { /* 忽略 */ }
       }
 
       function togglePlay() {

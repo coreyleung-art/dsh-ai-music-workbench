@@ -6,6 +6,7 @@ import { buildPlan, genreList, slugify } from './lib/plan.js'
 import { qcLyrics, renderLyricReport } from './lib/lyrics.js'
 import { addTake, applyPlan, emptyDelivery, exportProject, hubRoot, listProjects, loadProject, projectFile, projectRoot, saveProject } from './lib/store.js'
 import { analyzeAudio, renderAudioReport } from './lib/audio.js'
+import { saveUpload } from './lib/upload.js'
 import { analyzeAudio as analyzeAudioFile, renderAudioFeatures } from './lib/analyze-audio.js'
 import { notesFromFile, renderPitch } from './lib/pitch.js'
 import { defaultOutPath, matchMaster, probeMatchering, renderMatchering } from './lib/matchering.js'
@@ -2088,6 +2089,19 @@ function createMusicRouteHandler(ctx) {
       }
 
       // 播放上传的录音：只允许 hub/uploads 下的文件，支持 Range。
+      if (pathname === '/music-hub/upload') {
+        if (method !== 'POST') { sendJson(response, 405, { ok: false, error: '只支持 POST' }); return }
+        const home = ensureHubHome(resolveHubHome()).home
+        const name = String(url.searchParams.get('name') || 'recording.webm')
+        readRawBody(request, 64 * 1024 * 1024)
+          .then((buffer) => {
+            const saved = saveUpload(home, name, buffer)
+            sendJson(response, saved.ok === true ? 200 : 400, saved)
+          })
+          .catch((error) => sendJson(response, 400, { ok: false, error: String(error && error.message ? error.message : error) }))
+        return
+      }
+
       if (pathname === '/music-hub/clip') {
         if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
         const home = ensureHubHome(resolveHubHome()).home
