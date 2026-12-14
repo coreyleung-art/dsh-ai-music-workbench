@@ -1086,6 +1086,8 @@ class MwbBoundary extends React.Component {
 
       function openProject(slug) {
         if (slug === '') { setCurrent(null); return }
+        // 换工程/重开项目时，正在试听的 take 必须停：它属于上一个工程
+        stopTake()
         try { window.localStorage.setItem('music-hub:last', String(slug)) } catch { /* 忽略 */ }
         return run('get', { slug }, '载入项目').then((result) => {
           if (result.ok === true) {

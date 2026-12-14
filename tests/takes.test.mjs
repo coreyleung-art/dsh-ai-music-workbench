@@ -93,4 +93,6 @@ test('删除正在播的片段会立刻停声音；并有固定在卡片标题�
   assert.ok(code.includes("正在放 ' + String(takePlaying)"), '缺“正在放”状态提示')
   // 卸载时清理：避免关面板后声音继续
   assert.ok(code.includes('try { audio.pause() } catch { /* 忽略 */ }'), '缺卸载停播')
+  // 换工程时也要停（take 属于上一个工程）
+  assert.ok(code.includes('// 换工程/重开项目时，正在试听的 take 必须停'), '缺换工程停播')
 })
