@@ -43,6 +43,12 @@ window.__ModuleLoader__.load({
   '.mwb-readout{display:flex;flex-direction:column;gap:2px;min-width:56px}',
   '.mwb-readout-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mwb-ink-2)}',
   '.mwb-readout-value{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mwb-ink)}',
+  '.mwb-readout.is-clickable{appearance:none;background:none;border:1px solid transparent;border-radius:8px;padding:2px 6px;text-align:left;color:inherit;font:inherit;cursor:pointer}',
+  '.mwb-readout.is-clickable:hover:not(:disabled){border-color:var(--mwb-line);background:var(--mwb-panel)}',
+  '.mwb-readout.is-clickable:disabled{cursor:default;opacity:.6}',
+  '.mwb-readout.is-clickable:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:1px}',
+  '.mwb-readout.is-editing{border-color:var(--mwb-accent);border-radius:8px;padding:2px 6px}',
+  '.mwb-readout-input{width:72px;border:1px solid var(--mwb-accent);border-radius:6px;background:var(--mwb-panel);color:var(--mwb-ink);font:inherit;font-size:14px;font-weight:600;padding:1px 4px}',
   '.mwb-play{width:36px;height:36px;border-radius:50%;border:1px solid var(--mwb-line);background:var(--mwb-panel-2);color:var(--mwb-accent);font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}',
   '.mwb-play:hover{border-color:var(--mwb-accent)}',
   '.mwb-play:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:2px}',
@@ -306,6 +312,43 @@ async function runSongChain(options) {
   return { ok: true, stage: '完成', slug, done }
 }
 
+// 走带读数就地编辑：把一次编辑翻译成 plan 参数（标题不变 → slug 不变 → 合并回同一工程）
+function buildPlanOverride(shellPlan, shellSpec, edit) {
+  const plan = shellPlan !== null && typeof shellPlan === 'object' ? shellPlan : {}
+  const spec = shellSpec !== null && typeof shellSpec === 'object' ? shellSpec : {}
+  const label = edit && typeof edit.label === 'string' ? edit.label : ''
+  const raw = edit && edit.value !== undefined && edit.value !== null ? String(edit.value).trim() : ''
+  const payload = {
+    title: String(spec.title || plan.title || 'Untitled'),
+    artist: String(spec.artist || ''),
+    genre: String(spec.genreId || 'pop'),
+    language: String(spec.language || 'en'),
+    meter: String((plan.meter && plan.meter.id) || spec.meter || '4/4'),
+    bpm: plan.bpm === undefined || plan.bpm === null ? undefined : Number(plan.bpm),
+    key: plan.key === undefined || plan.key === null ? '' : String(plan.key),
+  }
+  if (Array.isArray(plan.sections)) {
+    payload.structure = plan.sections.map((section) => ({ kind: section.kind, bars: section.bars }))
+  }
+  if (raw === '') return { ok: false, error: label + ' 不能为空' }
+  if (label === 'BPM') {
+    if (/^[0-9]+$/.test(raw) === false) return { ok: false, error: 'BPM 必须是整数' }
+    const bpm = Number(raw)
+    if (bpm < 40 || bpm > 220) return { ok: false, error: 'BPM 需在 40–220 之间' }
+    payload.bpm = bpm
+  } else if (label === 'KEY') {
+    const normalized = raw.replace(/\s+/g, ' ').replace(/^([a-g])/, (m) => m.toUpperCase())
+    if (/^[A-G](#|b)? (major|minor)$/.test(normalized) === false) return { ok: false, error: '调式写成 “F# minor” 这种形式' }
+    payload.key = normalized
+  } else if (label === 'METER') {
+    if (/^[0-9]+\/[0-9]+$/.test(raw) === false) return { ok: false, error: '拍号写成 “4/4” 这种形式' }
+    payload.meter = raw
+  } else {
+    return { ok: false, error: '这一项不支持修改' }
+  }
+  return { ok: true, payload }
+}
+
 function projectDirOfCurrent(current, fallback) {
   if (current !== null && current !== undefined && typeof current.file === 'string' && current.file !== '') {
     const normalized = current.file.replace(/\\/g, '/')
@@ -392,6 +435,9 @@ class MwbBoundary extends React.Component {
         return true
       })
       const [simpleDraft, setSimpleDraft] = useState('')
+      const [editingReadout, setEditingReadout] = useState('')
+      const [readoutValue, setReadoutValue] = useState('')
+      const [readoutGuard] = useState(() => ({ busy: false }))
 
       const [title, setTitle] = useState('Neon Mile')
       const [artist, setArtist] = useState('')
@@ -517,6 +563,57 @@ class MwbBoundary extends React.Component {
         const draft = simpleDraft.trim()
         if (draft !== '') setBrief(draft)
         await makeSongNow(draft)
+      }
+
+      function commitReadout(label) {
+        if (readoutGuard.busy === true) return
+        const check = buildPlanOverride(shellPlan, shellSpec, { label, value: readoutValue })
+        setEditingReadout('')
+        if (check.ok !== true) { setError(check.error); return }
+        readoutGuard.busy = true
+        setTimeout(() => { readoutGuard.busy = false }, 500)
+        setError('')
+        run('plan', check.payload, '改 ' + label).then((result) => {
+          if (result.ok === true) {
+            setNotice(label + ' 已改为 ' + String(readoutValue).trim())
+            if (result.slug !== undefined && result.slug !== '') openProject(result.slug)
+            loadArtifacts()
+          }
+        })
+      }
+
+      function readoutCell(label, value) {
+        if (editingReadout === label) {
+          return div('mwb-readout is-editing', { key: 'r-' + label }, [
+            span('mwb-readout-label', { key: 'l' }, label),
+            h('input', {
+              key: 'i',
+              className: 'mwb-readout-input',
+              value: readoutValue,
+              autoFocus: true,
+              spellCheck: false,
+              'aria-label': label + ' 新值',
+              onChange: (event) => setReadoutValue(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') commitReadout(label)
+                if (event.key === 'Escape') setEditingReadout('')
+              },
+              onBlur: () => commitReadout(label),
+            }),
+          ])
+        }
+        return h('button', {
+          key: 'r-' + label,
+          type: 'button',
+          className: 'mwb-readout is-clickable',
+          disabled: current === null,
+          title: current === null ? '先打开一个工程' : '点击修改 ' + label,
+          'aria-label': label + ' ' + String(value) + '，点击修改',
+          onClick: () => { setReadoutValue(value === '—' ? '' : String(value)); setEditingReadout(label) },
+        }, [
+          span('mwb-readout-label', { key: 'l' }, label),
+          span('mwb-readout-value', { key: 'v' }, value),
+        ])
       }
 
       function useAsReference() {
@@ -1690,10 +1787,7 @@ class MwbBoundary extends React.Component {
           div('mwb-transport-name', { key: 'n' }, current === null ? '未打开工程' : String(shellPlan.title || current.slug)),
           div('mwb-transport-sub', { key: 's' }, current === null ? '先生成蓝图' : String(current.slug) + ' · ' + String(shellSpec.genreLabel || shellSpec.genreId || 'pop')),
         ]),
-        ...transportReadouts.map(([label, value]) => div('mwb-readout', { key: 'r-' + label }, [
-          span('mwb-readout-label', { key: 'l' }, label),
-          span('mwb-readout-value', { key: 'v' }, value),
-        ])),
+        ...transportReadouts.map(([label, value]) => readoutCell(label, value)),
         simpleMode === true ? null : div('mwb-row', { key: 'act' }, [toolbar]),
       ])
 
@@ -1833,6 +1927,6 @@ class MwbBoundary extends React.Component {
     }
 
     return { inject: ['slots'], apply: apply, __internals: {
-        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
+        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildPlanOverride: buildPlanOverride, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
   },
 })
