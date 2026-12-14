@@ -1928,7 +1928,7 @@ class MwbBoundary extends React.Component {
             stream.getTracks().forEach((track) => { try { track.stop() } catch { /* 忽略 */ } })
             const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
             blob.arrayBuffer()
-              .then((buffer) => fetch('/music-hub/upload?name=' + encodeURIComponent(recordName()), {
+              .then((buffer) => fetch('/music-hub/upload?kind=hum&ext=webm', {
                 method: 'POST',
                 headers: { 'content-type': 'application/octet-stream' },
                 body: buffer,
@@ -1936,8 +1936,8 @@ class MwbBoundary extends React.Component {
               .then((response) => (response.ok ? response.json() : null))
               .then((payload) => {
                 if (payload !== null && payload !== undefined && payload.ok === true) {
-                  setVoicePath(String(payload.path))
-                  setNotice('录音已保存到 ' + String(payload.rel) + '，可以点「分析声纹」了')
+                  setVoicePath(String(payload.wav))
+                  setNotice('录音已转成 wav：' + String(payload.rel) + '（' + String(payload.seconds || '?') + ' 秒），可以点「分析声纹」了')
                 } else {
                   setError('上传失败：' + String(payload && payload.error ? payload.error : '接口没返回'))
                 }
@@ -1977,31 +1977,26 @@ class MwbBoundary extends React.Component {
       useEffect(() => {
         if (metronome !== true) return undefined
         const tempo = Number(shellPlan.bpm) > 0 ? Number(shellPlan.bpm) : 108
-        const interval = Math.max(150, Math.round(60000 / tempo))
-        let context = null
+        const meterId = (shellPlan.meter && shellPlan.meter.id) || '4/4'
+        // 播服务端生成的真实 WAV：同一份字节可下载试听，也能被单测验证波形
+        const src = '/music-hub/click?bpm=' + encodeURIComponent(String(tempo)) + '&meter=' + encodeURIComponent(meterId) + '&bars=1'
+        let audio = null
         try {
-          const Ctor = window.AudioContext || window.webkitAudioContext
-          if (typeof Ctor === 'function') context = new Ctor()
-        } catch { context = null }
-        if (context === null) { setNotice('这个环境不支持 AudioContext，节拍器只走视觉'); return undefined }
-        const tick = () => {
-          if (context === null) return
-          try {
-            const osc = context.createOscillator()
-            const gain = context.createGain()
-            osc.frequency.value = 1000
-            gain.gain.value = 0.07
-            osc.connect(gain)
-            gain.connect(context.destination)
-            osc.start()
-            osc.stop(context.currentTime + 0.03)
-          } catch { /* 忽略单次失败 */ }
+          audio = new Audio(src)
+          audio.loop = true
+          audio.volume = 0.6
+          const played = audio.play()
+          if (played !== undefined && played !== null && typeof played.catch === 'function') {
+            played.catch(() => setNotice('节拍器被浏览器拦了自动播放，点一下页面再试'))
+          }
+        } catch {
+          audio = null
+          setNotice('这个环境不支持音频播放，节拍器不可用')
         }
-        tick()
-        const timer = setInterval(tick, interval)
         return () => {
-          clearInterval(timer)
-          if (context !== null) { try { context.close() } catch { /* 忽略 */ } }
+          if (audio === null) return
+          try { audio.pause() } catch { /* 忽略 */ }
+          try { audio.src = '' } catch { /* 忽略 */ }
         }
       }, [metronome, shellPlan.bpm])
 
@@ -2020,6 +2015,21 @@ class MwbBoundary extends React.Component {
           title: '按 BPM 打拍子',
           onClick: () => setMetronome(metronome !== true),
         }, '节拍器'),
+        h('button', {
+          key: 'clickpreview',
+          type: 'button',
+          className: 'mwb-toggle',
+          title: '试听两小节点击音',
+          onClick: () => {
+            try {
+              const tempo = Number(shellPlan.bpm) > 0 ? Number(shellPlan.bpm) : 108
+              const meterId = (shellPlan.meter && shellPlan.meter.id) || '4/4'
+              const preview = new Audio('/music-hub/click?bpm=' + encodeURIComponent(String(tempo)) + '&meter=' + encodeURIComponent(meterId) + '&bars=2')
+              preview.volume = 0.7
+              preview.play().catch(() => setNotice('试听被浏览器拦了，先点一下页面'))
+            } catch { setNotice('这个环境不支持音频播放') }
+          },
+        }, '试听节拍'),
         h('button', {
           key: 'loop',
           type: 'button',
