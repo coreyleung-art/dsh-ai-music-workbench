@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>哼唱 → 成品：生成逻辑与数据流</title>
+<style>
+  :root{
+    --bg:#0f1114; --panel:#16191e; --panel2:#1b1f25; --line:#2a2f37; --ink:#e9e6e0; --ink2:#a8a49c;
+    --accent:#e0a44a; --accent-weak:#8a6a33; --ok:#6fbf73; --warn:#e0a44a; --err:#e06c5a; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
+  h1{font-size:22px;margin:0 0 6px}
+  h2{font-size:16px;margin:36px 0 12px;color:var(--ink)}
+  h2 .num{color:var(--accent);font-family:var(--mono);margin-right:8px}
+  .sub{color:var(--ink2);font-size:13px;margin:0 0 22px}
+  code,pre,.mono{font-family:var(--mono)}
+  code{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12.5px;color:#f2d9ae}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:12.5px;overflow:auto;color:#d8d4cc}
+
+  /* ---- 流程图 ---- */
+  .flow{margin:10px 0 14px}
+  .stage{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:stretch}
+  .rail{position:relative;display:flex;flex-direction:column;align-items:center}
+  .dot{width:32px;height:32px;flex:0 0 32px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);
+       display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:600;margin-top:14px}
+  .line{flex:1;width:2px;background:linear-gradient(var(--line),var(--line) 60%,transparent);margin:4px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
+  .card .kind{font-size:11px;color:var(--ink2);letter-spacing:.06em;text-transform:uppercase}
+  .card h3{margin:2px 0 8px;font-size:14.5px}
+  .card .where{font-family:var(--mono);font-size:11.5px;color:var(--ink2);margin-top:8px}
+  .io{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+  .io>div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .io .lbl{font-size:11px;color:var(--ink2);margin-bottom:2px}
+  .io ul{margin:4px 0 0;padding-left:18px}
+  .io li{margin:2px 0;font-size:12.5px}
+  .arrow{grid-column:2;height:16px;position:relative;margin:-4px 0}
+  .arrow::before{content:"";position:absolute;left:24px;top:0;bottom:2px;width:2px;background:var(--line)}
+  .arrow::after{content:"";position:absolute;left:19px;bottom:-2px;border:7px solid transparent;border-top:8px solid var(--line)}
+  .branch{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 2px}
+  .branch>div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .branch h4{margin:0 0 4px;font-size:12.5px;color:var(--accent)}
+  .branch p{margin:0;font-size:12px;color:var(--ink2)}
+  .tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--ink2);margin-right:6px}
+  .tag.ok{color:var(--ok);border-color:var(--ok)}
+  .tag.warn{color:var(--warn);border-color:var(--accent-weak)}
+  .tag.err{color:var(--err);border-color:#5a2a26}
+
+  /* ---- 表 ---- */
+  table{width:100%;border-collapse:collapse;margin:10px 0 6px;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:7px 9px;vertical-align:top;text-align:left}
+  th{background:var(--panel2);color:var(--ink2);font-weight:600;font-size:12px}
+  td code{font-size:12px}
+  .note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 14px;margin:12px 0;font-size:13px;color:#d8d4cc}
+  .note.bad{border-left-color:var(--err)}
+  .note.good{border-left-color:var(--ok)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .bar{height:8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin-top:6px}
+  .bar>i{display:block;height:100%;background:var(--accent)}
+  @media (max-width:720px){.io,.branch,.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>哼唱 → 成品：生成逻辑与数据流</h1>
+  <p class="sub">对照当前实现（v0.20.0）的源码与一次真实生成（工程 <code>哼唱动机-36-36-60-62</code>）写成。上面每一段都标了代码位置，可核对。</p>
+
+  <h2><span class="num">01</span>总览：一条链，五个阶段</h2>
+  <div class="flow">
+
+    <div class="stage">
+      <div class="rail"><div class="dot">1</div><div class="line"></div></div>
+      <div>
+        <div class="card">
+          <div class="kind">采集 · 浏览器</div>
+          <h3>选输入通道 → 录成 webm</h3>
+          <div class="io">
+            <div><div class="lbl">输入</div>麦克风 + 你选的设备（<code>deviceId</code>）、「按原始信号录」开关</div>
+            <div><div class="lbl">输出</div><code>MediaRecorder</code> → <code>webm/opus</code> 字节；同时 <code>AnalyserNode</code> 喂电平表</div>
+          </div>
+          <div class="where">client.js：enumerateDevices / audioConstraints / startRecording</div>
+        </div>
+        <div class="arrow"></div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="rail"><div class="dot">2</div><div class="line"></div></div>
+      <div>
+        <div class="card">
+          <div class="kind">上传 · 服务端</div>
+          <h3>转成 wav 44.1k 单声道并入库</h3>
+          <div class="io">
+            <div><div class="lbl">输入</div><code>POST /music-hub/upload?kind=hum&amp;ext=webm</code>（原始字节）</div>
+            <div><div class="lbl">输出</div><code>uploads/&lt;时间戳&gt;-hum.wav</code> + 原始 <code>.webm</code> + <code>uploads/index.json</code>（id/rel/seconds/createdAt）</div>
+          </div>
+          <div class="where">index.js：/music-hub/upload（execFileSync ffmpeg → -ac 1 -ar 44100）</div>
+        </div>
+        <div class="arrow"></div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="rail"><div class="dot">3</div><div class="line"></div></div>
+      <div>
+        <div class="card">
+          <div class="kind">识别 · 音高</div>
+          <h3>YIN 追基频 → 量化到调内音</h3>
+          <div class="io">
+            <div><div class="lbl">输入</div>wav 路径；工程<b>调式</b>（<code>F# minor</code> → <code>natural-minor</code> + <code>tonicPc 6</code>）</div>
+            <div><div class="lbl">输出</div><code>melody[]</code>（量化后音高）、<code>melodyDur[]</code>（每音时长秒）、<code>contour</code>、<code>averageError</code></div>
+          </div>
+          <div class="where">lib/pitch.js notesFromFile（YIN）→ lib/intake.js humming() → index.js intake topic=humming；调性来自 client.js keyToScaleTonic</div>
+        </div>
+        <div class="arrow"></div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="rail"><div class="dot">4</div><div class="line"></div></div>
+      <div>
+        <div class="card">
+          <div class="kind">生成 · 作曲</div>
+          <h3>把哼唱写成旋律种子，再补齐整首编曲</h3>
+          <div class="io">
+            <div><div class="lbl">输入</div><code>melodySeed</code>（MIDI 音高）、<code>melodySeedDur</code>、<code>seedSections</code>（first/vocal）、<code>variantSeed</code>、blueprint 的 BPM/KEY/METER/段落结构</div>
+            <div><div class="lbl">输出</div><code>composition</code>：和弦轨、旋律（含种子落位）、贝斯、鼓、<code>composition.mid</code>、warnings</div>
+          </div>
+          <div class="where">lib/compose.js：seedMelody() / melodyForSection() / 动机发展 / 和弦与节奏规则</div>
+        </div>
+        <div class="arrow"></div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="rail"><div class="dot">5</div><div class="line"></div></div>
+      <div>
+        <div class="card">
+          <div class="kind">渲染 · 产物</div>
+          <h3>出声、测响度、存成独立片段</h3>
+          <div class="io">
+            <div><div class="lbl">输入</div><code>composition</code> + 引擎（builtin / fluidsynth / ACE-Step）</div>
+            <div><div class="lbl">输出</div><code>mix.wav</code> + <code>stems/*.wav</code>，并复制成 <code>takes/take-NN.wav</code>；<code>project.json</code> 写 <code>trace</code> 与 <code>composition.seed</code></div>
+          </div>
+          <div class="where">index.js mix topic=render → renderCompositionAudio → analyzeAudio（LUFS/true peak）→ take 快照</div>
+          <div class="branch" style="margin-top:12px">
+            <div><h4>内置合成器（默认）</h4><p>纯 JS 合成草图音色，快、可复现，用来核对编曲；不是混音成品。</p></div>
+            <div><h4>FluidSynth（可选）</h4><p>按 General MIDI 音色库出声，仍有 GM 味道。</p></div>
+            <div><h4>ACE-Step 1.5（可选）</h4><p>本机 10.34GB 模型，CPU 推理；能出更接近真实人声/乐器的音色。</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="note">
+    <b>关键点：</b>「生成」不是把哼唱原样重放，而是<b>把哼唱的音高与节奏当作旋律种子</b>，放进作曲引擎里和规则生成的伴奏（和弦/贝斯/鼓/段落）合在一起。所以"相关性"来自种子落在哪、落多少、用什么音色渲染——这三件事都能调。
+  </div>
+
+  <h2><span class="num">02</span>阶段 3→4 的细节：哼唱怎么变成旋律</h2>
+  <div class="flow">
+    <div class="stage">
+      <div class="rail"><div class="dot">a</div><div class="line"></div></div>
+      <div>
+        <div class="card">
+          <h3>去噪：丢掉不像人声的音</h3>
+          <div class="io">
+            <div><div class="lbl">规则</div>
+              <code>midi &lt; 42</code>（约 93Hz 以下）一律丢；<code>midi &lt; 50</code> 且时长 <code>&lt; 0.15s</code> 的短促音也丢<br>
+              你那次 20 个音里的 <code>36, 36, 43</code> 就是呼吸/桌面震动被 YIN 误判的，会被剔除。
+            </div>
+            <div><div class="lbl">代码</div><code>seedMelody()</code> 开头 pairs 过滤</div>
+          </div>
+        </div>
+        <div class="arrow"></div>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="rail"><div class="dot">b</div><div class="line"></div></div>
+      <div>
+        <div class="card">
+          <h3>保轮廓：整体移调，不逐音折八度</h3>
+          <div class="io">
+            <div><div class="lbl">旧做法（已修）</div>每个音各自 <code>while (midi &lt; low) midi += 12</code> → 36 变 59、60 也靠近，轮廓被抹平</div>
+            <div><div class="lbl">现在</div>取所有音的<b>中位音高</b>，整体平移 ±12 的整数倍，所有音同移 → 轮廓不变</div>
+          </div>
+        </div>
+        <div class="arrow"></div>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="rail"><div class="dot">c</div><div class="line"></div></div>
+      <div>
+        <div class="card">
+          <h3>保节奏：逐音时长落 1/16 网格</h3>
+          <div class="io">
+            <div><div class="lbl">输入</div><code>melodySeedDur</code>（来自 YIN 的实际音符时长，秒）</div>
+            <div><div class="lbl">换算</div>秒 → 拍（×BPM/60）→ ticks（×barTicks/4）→ 圆到 1/16；<code>dur = ticks - 10</code>；没有时长才回到等分</div>
+          </div>
+          <div class="where">lib/compose.js seedMelody()；index.js humming 返回 melodyDur；client.js 传 melodySeedDur</div>
+        </div>
+        <div class="arrow"></div>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="rail"><div class="dot">d</div><div class="line"></div></div>
+      <div>
+        <div class="card">
+          <h3>落段：写进主歌，副歌做动机发展</h3>
+          <div class="io">
+            <div><div class="lbl">seedSections = first</div>只改写<b>第一个</b>歌唱段落；后面同类型段落继承它的轮廓做 fragment/repeat/sequence</div>
+            <div><div class="lbl">seedSections = vocal</div>每种歌唱段落（主歌/副歌/桥段）各写一次种子，重复段落仍做发展</div>
+          </div>
+          <div class="where">lib/compose.js：if (seedUsable) { ... } 与 priorByKind 动机发展块</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2><span class="num">03</span>你那次生成的具体数字</h2>
+  <div class="grid2">
+    <div class="card">
+      <div class="kind">识别</div>
+      <h3>20 个音，其中 3 个是噪声</h3>
+      <pre>melody: 36,36,60,62,64,64,64,43,62,62,
+        60,64,64,65,65,65,65,65,67,67</pre>
+      <div class="tag err">36 ×2</div><div class="tag err">43 ×1</div>
+      <div class="tag">保留 17 音</div>
+    </div>
+    <div class="card">
+      <div class="kind">落位</div>
+      <h3>只占第一段 8 小节</h3>
+      <pre>Verse 1: 20 音（旧）/ 17 音（新）
+全曲:    145 个旋律音（新）
+占比:    11.7%  ← 新代码仍只覆盖第一段</pre>
+      <div class="bar"><i style="width:11.7%"></i></div>
+      <div class="sub" style="margin:6px 0 0">11.7% = 哼唱种子 / 全曲旋律音（旧版 20/148 = 13.5%）</div>
+    </div>
+  </div>
+
+  <h2><span class="num">04</span>为什么你听不出来：四个原因</h2>
+  <table>
+    <tr><th>原因</th><th>具体</th><th>状态</th></tr>
+    <tr><td>只覆盖第一段</td><td>20/148（旧）或 17/145（新）个旋律音来自哼唱，副歌/桥段全由规则生成</td><td><span class="tag warn">默认 first；勾「副歌也跟随」可改 vocal</span></td></tr>
+    <tr><td>节奏被抹平</td><td>旧版每个音都是 720 ticks 等时值，哼唱的 0.57s/0.58s/0.22s 自由节奏没了</td><td><span class="tag ok">v0.19 已修</span></td></tr>
+    <tr><td>噪声音污染</td><td>36/43 被折八度写成 59/56，开头轮廓被改</td><td><span class="tag ok">v0.19 已修（去噪+整体移调）</span></td></tr>
+    <tr><td>音色不是人声</td><td>builtin 合成器是「叮叮」草图音色；要像你的哼唱需要 ACE-Step</td><td><span class="tag warn">可切引擎</span></td></tr>
+  </table>
+
+  <h2><span class="num">05</span>你能调的旋钮（都在面板里）</h2>
+  <table>
+    <tr><th>旋钮</th><th>位置</th><th>作用</th></tr>
+    <tr><td><code>seedSections</code></td><td>声纹分区 → 勾「副歌也跟随哼唱」</td><td>first=只第一段；vocal=每种歌唱段落都用种子</td></tr>
+    <tr><td><code>variantSeed</code></td><td>每次生成自动换新随机数</td><td>同一段哼唱也能生成不同编曲（每次是独立 take）</td></tr>
+    <tr><td>排列 / 律动 / 是否用种子</td><td>右栏「微调后重跑」</td><td>voicing（close/drop2/open/quartal）、humanize 模板、种子开关</td></tr>
+    <tr><td>风格与调式</td><td>蓝图分区（genre / key / bpm / meter）</td><td>和弦、节奏、段落的规则源头</td></tr>
+    <tr><td>渲染引擎</td><td>mix 的 <code>engine</code> 参数</td><td>builtin 草图 / fluidsynth GM / ACE-Step 真实音色</td></tr>
+    <tr><td>A/B 与来源核对</td><td>右栏「生成的片段」「来源核对」</td><td>同进度切 A/B、听纯旋律轨、看产物是不是哼唱之后生成的</td></tr>
+  </table>
+
+  <h2><span class="num">06</span>产物落到哪里</h2>
+  <pre>&lt;工程目录&gt;/
+├─ mix.wav                 最新一次渲染（= 最后一个 take）
+├─ composition.mid         5 轨 MIDI：和弦 / 旋律 / 贝斯 / 鼓 …（含种子落位）
+├─ project.json            plan / composition.chosenSeed / composition.seed / trace / takes
+├─ stems/                  melody.wav、drums.wav、bass.wav、chords.wav（每条分轨）
+└─ takes/take-NN.wav       每次生成的独立片段（可播、可设为当前、可删）
+
+&lt;hub&gt;/uploads/
+├─ &lt;时间戳&gt;-hum.wav  &lt;时间戳&gt;-hum.webm
+└─ index.json              片段索引：id / rel / kind / seconds / createdAt</pre>
+
+  <div class="note good">
+    <b>怎么验证这份图：</b>① 右栏「生产记录」里的 trace 行（plan/compose/render 各带参数与时间）；② <code>composition.seed</code> 里的 <code>notes</code> 就是这份图第 03 节的数据；③ 「来源核对」卡的旋律分轨播放器可以直接听「第 4 步落成的旋律线」。三者对得上，说明这条链就是图里这个样子。
+  </div>
+
+  <p class="sub" style="margin-top:22px">生成于 2026-12-14 · ai-music-workbench v0.20.0 · 图中数据和路径来自真实工程与源码，未做虚构。</p>
+</div>
+</body>
+</html>
