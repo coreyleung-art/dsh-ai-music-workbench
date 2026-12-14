@@ -171,6 +171,17 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
       若删的正是当前选中片段，会一并清空 `voicePath`；删除中有 `clipBusy` 防重复点；
     - 空态写明下一步；`刷新` 重新拉列表；行内含 `:focus-visible` 焦点环；
     - `.mwb-audio{color-scheme:dark}` 让原生播放器控件在深色面板里不再是一块白板。
+25. **产物溯源与生产记录**（右栏三张卡，回答"这条是不是我哼唱之后生成的"）：
+    - `GET /music-hub/artifacts` 每个文件多返回 `mtime` / `mtimeMs`（以前只有 name+bytes，**没有时间就无法核对**）；
+    - 纯函数 `stampOf(ms)`（本地 `YYYY-MM-DD HH:mm`，不用 toLocaleString）、`relativeOf(ms, now)`（刚刚/N 分钟前…）、
+      `provenanceOf(artifactMs, humMs)`：产物晚于哼唱 → after（"是照这段哼唱生成的"），
+      早于 → before（"是旧文件，需要重新渲染"），缺数据 → unknown / nohum；均有单测（`tests/provenance.test.mjs`）。
+    - `recordTrace(project, entry)`：plan / compose / render 三个阶段各写一行到 `project.json.trace`（保留最近 60 条，
+      每条含 `at` 与参数摘要：BPM/KEY/段数、种子音数与范围、警告数、时长/采样率/LUFS/引擎）；compose 另有
+      `composition.seed = {notes, sections}` 记录用了哪段哼唱当种子。
+    - 注意：`trace` 只记录**新代码生效之后**发生的阶段，旧工程的历史为空是正常的。
+    - 「微调后重跑」：排列（close/drop2/open/quartal）× 律动（tight/mpc54/triplet/lazy）× 是否用当前哼唱作种子，
+      点一次依次跑 `compose` + `mix(render)`，完成后刷新产物并重新读工程，新 mix.wav 的 mtime 就是新时间。
 
 ## 4. 已知丢失、待重建（按优先级）
 
