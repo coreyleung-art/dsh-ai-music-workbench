@@ -346,6 +346,19 @@ async function runSongChain(options) {
 }
 
 // 走带读数就地编辑：把一次编辑翻译成 plan 参数（标题不变 → slug 不变 → 合并回同一工程）
+// 工程调性 → intakeHumming 需要的音阶 id 与主音 pc（SCALES 里没有 'minor' 这个键）
+function keyToScaleTonic(keyText) {
+  const text = String(keyText || '').trim()
+  const match = text.match(/^([A-Ga-g])([#b]?)/)
+  if (match === null) return { scale: 'major', tonicPc: 0 }
+  const bases = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
+  let tonic = bases[match[1].toUpperCase()]
+  if (match[2] === '#') tonic += 1
+  if (match[2] === 'b') tonic -= 1
+  const scale = /minor/i.test(text) ? 'natural-minor' : 'major'
+  return { scale, tonicPc: ((tonic % 12) + 12) % 12 }
+}
+
 function formatClock(seconds) {
   const total = Math.max(0, Math.round(Number(seconds) || 0))
   const minutes = Math.floor(total / 60)
@@ -750,6 +763,8 @@ class MwbBoundary extends React.Component {
         setCraftReport(null)
         setRhyme(null)
         setHumResult(null)
+        setPlaying(false)
+        setPlayhead(0)
         const savedVoice = project && project.voice ? project.voice : null
         setVoice(savedVoice === null ? null : {
           ok: true,
@@ -1932,8 +1947,8 @@ class MwbBoundary extends React.Component {
         if (target === '') { setError('先录一段哼唱，或填一个音频路径'); return }
         setHumResult(null)
         setError('')
-        const scaleName = /minor/i.test(String(shellPlan.key || '')) ? 'minor' : 'major'
-        run('intake', { topic: 'humming', path: target, scale: scaleName }, '哼唱 → 候选旋律').then((result) => {
+        const tonal = keyToScaleTonic(shellPlan.key)
+        run('intake', { topic: 'humming', path: target, scale: tonal.scale, tonicPc: tonal.tonicPc }, '哼唱 → 候选旋律').then((result) => {
           if (result.ok === true) setHumResult(result)
         })
       }
@@ -2321,6 +2336,6 @@ class MwbBoundary extends React.Component {
     }
 
     return { inject: ['slots'], apply: apply, __internals: {
-        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildPlanOverride: buildPlanOverride, computeStepDone: computeStepDone, loopRangeSeconds: loopRangeSeconds, sectionStartSeconds: sectionStartSeconds, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
+        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildPlanOverride: buildPlanOverride, computeStepDone: computeStepDone, keyToScaleTonic: keyToScaleTonic, loopRangeSeconds: loopRangeSeconds, sectionStartSeconds: sectionStartSeconds, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
   },
 })

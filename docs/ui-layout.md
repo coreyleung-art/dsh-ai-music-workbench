@@ -103,13 +103,13 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
     定位用纯函数 `sectionStartSeconds(sections, index, bpm, meterId)` 算起点秒数并写进 `<audio>`；
     删除调 `structure` op 写回（至少保留一段，忙碌时禁用）。
 12. **播放条 `.mwb-player`**（通栏、产物有 wav 才出现）：隐藏 `<audio>` + 播放/暂停 + `分:秒 / 分:秒` + 文件名。
-13. **录音**（声纹分区）：`MediaRecorder` 录 hum/人声 → `POST /music-hub/upload?name=hum-<时间戳>.webm`
-    （原始字节）→ `lib/upload.js` 的 `saveUpload` 落到 `<hub>/uploads/` → 自动填进「参考人声路径」，
+13. **录音**（声纹分区）：`MediaRecorder` 录 hum/人声（**30 秒上限自动停**）→
+    `POST /music-hub/upload?kind=hum&ext=webm`（既有路由：ffmpeg 转 wav、ffprobe 取时长、
+    登记 clip 索引，返回 `{ok, wav, rel, seconds}`）→ 客户端读 `payload.wav` 填进「参考人声路径」，
     接着点「分析声纹」。麦克风不可用/权限被拒时给中文提示，不静默失败。
 
-> 修订：上传实际走既有的 `POST /music-hub/upload?kind=hum&ext=webm`（会 ffmpeg 转 wav、ffprobe 取时长、
-> 登记到 clip 索引，返回 `{ok, wav, rel, seconds}`），客户端读 `payload.wav` 填路径。
-> 我一度重复实现了一条同名路由，已删除——**同一路径只留一条**。
+> 修订：我一度给这个接口又写了一条同名路由（配 `lib/upload.js` + `saveUpload`），
+> 它注册在前面把既有路由遮蔽了，测试脚本也一并多余 —— 已全部删除。**同一路径只留一条。**
 
 14. **节拍器用真实 WAV，不再用振荡器**：`lib/click.js` 的 `buildClickWav({bpm, meter, bars, accent})`
     生成 16bit/44.1k 单声道 WAV（重音 1568Hz 振幅 0.85、弱拍 1046Hz 0.5、30ms 指数衰减包络），
@@ -131,6 +131,10 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
       只改写**第一个非器乐段落**的旋律（等时值落拍、越界换八度、非调内音吸附最近音阶音），
       其余段落照常做动机发展；warnings 里会出现 `compose/melody-seed`。
     - 单测：`tests/melody-seed.test.mjs`（4 条）覆盖改写、未传种子时行为不变、越界换八度、种子过短忽略。
+18. **哼唱量化要用工程调性**：`intakeHumming` 的 `scale` 只认 `lib/theory.js` 的 `SCALES` 键
+    （`major` / `natural-minor` / `dorian` …，**没有 `minor`**，传错会静默回退成 major = 改调）。
+    客户端用纯函数 `keyToScaleTonic('F# minor') → {scale:'natural-minor', tonicPc:6}` 从工程 key 推导，
+    并把 `tonicPc` 一并传下去；`tests/key-scale.test.mjs` 会校验产物 id 确实在 `SCALES` 里。
 
 ## 4. 已知丢失、待重建（按优先级）
 
