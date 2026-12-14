@@ -123,6 +123,14 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
    **不要再写固定 max-width**——那会在宽屏留两条大空白。
 16. **节拍器跟随循环**：循环打开时点击音按 `bars = loopTo - loopFrom + 1` 生成，并带 `gap=1`
    （收尾留一拍"换气"）；`buildClickWav` 的 `gapBeats` 参与总时长计算，末尾那段是静音。
+17. **哼唱 → 旋律 → 作曲**（声纹分区）：
+    - 「开始录音」录到的音频经 `POST /music-hub/upload?kind=hum&ext=webm` 转成 wav，路径填入「参考人声路径」。
+    - 「哼唱 → 候选旋律」调 `intake topic=humming path=<wav>`：YIN 自相关取基频 → 量化到音阶 →
+      返回 `contour` / `melody[{midi,dur,...}]` / `averageError`，面板显示轮廓、量化音高、误差与原始报告。
+    - 「照这个旋律作曲」把量化音高作为 `compose.melodySeed` 传回：`lib/compose.js` 的 `seedMelody()`
+      只改写**第一个非器乐段落**的旋律（等时值落拍、越界换八度、非调内音吸附最近音阶音），
+      其余段落照常做动机发展；warnings 里会出现 `compose/melody-seed`。
+    - 单测：`tests/melody-seed.test.mjs`（4 条）覆盖改写、未传种子时行为不变、越界换八度、种子过短忽略。
 
 ## 4. 已知丢失、待重建（按优先级）
 
