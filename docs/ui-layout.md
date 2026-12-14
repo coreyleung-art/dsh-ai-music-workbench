@@ -150,6 +150,19 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
       **新增令牌必须先在 `:root` 块定义**，不要在组件里写 rgba/hex（design_validate 会报 color.hardcoded）；
     - 快捷键 `M` 切换，输入框/文本域/下拉内不触发；
     - 冒烟断言 7 条：两模式都有、可访问名称、文案、无重复、hover/focus 存在、避让时间轴。
+22. **录音要看得见电平**（`.mwb-meter`）：
+    - 录音开始时 `startMeter(stream)`：`AudioContext → createMediaStreamSource → AnalyserNode(fftSize 1024)`，
+      rAF 里取时域数据算 RMS，`meterLevel(rms) = min(1, rms × 3.4)`（放大系数让小音量也可见，纯函数有单测）；
+    - 显示 16 段电平条（绿=正常、最后 3 段转红=接近削波）+「● 录制中 0:0N」（`aria-live="polite"`）；
+    - 容器带 `role="meter"` / `aria-valuenow` / `aria-valuetext`，读屏也能读到电平；
+    - `stopRecording` 与 `onstop` 都会 `stopMeter()`：cancelAnimationFrame + `ctx.close()`，不留悬空音频上下文；
+    - 声纹分区与简单模式两处录音入口共用同一个 `levelMeter()`。
+23. **产物可选，播放条写明在放哪一段**：
+    - `wavNames` 列出工程里所有 `.wav`；`mixName = selectedFile 在列表里 ? selectedFile : wavNames[0]`；
+    - 右栏每行 `.mwb-artifact-pick` 是 `<button aria-pressed>`（● 选中 / ○ 未选），点击 `selectArtifact(name)`：
+      设选中、写提示「已选中产物 X」、置 `wantPlayRef`；
+    - `mixName` 变化的 effect 会 pause + 归零 + 尝试 `play()`（点击是用户手势，允许自动播放；被拦则提示点 ▶）；
+    - 播放条文案 `正在放：<文件名>`，让"放的是哪一份"无需猜。
 
 ## 4. 已知丢失、待重建（按优先级）
 

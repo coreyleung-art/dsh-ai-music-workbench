@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "",
-  "updatedAt": "2026-12-14T06:41:04.630Z",
+  "updatedAt": "2026-12-14T06:49:52.655Z",
   "systemId": "dsh-plugin-panel",
   "brand": {
     "primary": "",
@@ -36,6 +36,12 @@
       "at": "2026-12-14T06:41:04.630Z",
       "title": "模式切换常驻控件：右下角悬浮胶囊",
       "summary": "从版本头部的内联按钮改为 position:fixed 右下角胶囊（right/bottom 16，专业模式抬到 172 避开时间轴+播放条）：图标 ◧/◫ 指示当前模式、文案写当前模式、箭头 ⇄ 表示可切；补齐 --mwb-panel-3 / --mwb-accent-weak / 两档阴影令牌；快捷键 M（输入框内不触发）。被拒方向：右上图标钮（与「工程 ▾」争视觉、需记图标）、左下竖标签（易被时间轴遮挡）。",
+      "systemId": "dsh-plugin-panel"
+    },
+    {
+      "at": "2026-12-14T06:49:52.654Z",
+      "title": "录音电平表与产物选中确认",
+      "summary": "录音电平用 AnalyserNode 算 RMS 驱动 16 段条形表（绿→红），带 role=meter 与录制秒数；产物行改成 aria-pressed 按钮，选中后底部播放条改源并写「正在放：<文件名>」，mixName 变化时 pause→归零→尝试 play。令牌新增 --mwb-danger / --mwb-ok。",
       "systemId": "dsh-plugin-panel"
     }
   ],

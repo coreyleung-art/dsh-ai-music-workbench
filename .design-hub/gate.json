@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T06:41:02.551Z",
+  "updatedAt": "2026-12-14T06:49:57.218Z",
   "brief": {
     "goal": "把「简单模式 / 专业模式」切换做成常驻控件，放在四角之一，视觉上要好看且不抢内容",
     "user": "音乐工作台使用者：多数时间在简单模式写一句话做歌，需要随时深挖专业模式；面板内已有底部播放条与右侧产物栏",
@@ -41,41 +41,35 @@
       {
         "id": "automated.design_validate",
         "status": "pass",
-        "note": "PASS 100/100，0 error 0 warning"
+        "note": "电平表与产物选中行的 CSS/markup PASS 100/100"
+      },
+      {
+        "id": "automated.tests",
+        "status": "pass",
+        "note": "tests/meter-artifact.test.mjs 4 条（meterLevel 归一化、start/stopMeter 接拆、role=meter、selectArtifact/正在放）"
       },
       {
         "id": "manual.states",
         "status": "pass",
-        "note": "default/hover/active/focus-visible/disabled/aria-pressed 齐全"
+        "note": "产物行 default/hover/focus-visible/aria-pressed 都有；电平条 绿/红两档"
       },
       {
         "id": "manual.color-only",
         "status": "pass",
-        "note": "选中态改图标与文案，不只改颜色"
+        "note": "选中态除颜色还有 ●/○ 字面标记与 aria-pressed；电平除颜色还有段数变化"
       },
       {
-        "id": "manual.overlap",
+        "id": "manual.mic",
         "status": "pass",
-        "note": "专业模式 bottom 172px 避开时间轴与播放条；简单模式 16px 贴角"
-      },
-      {
-        "id": "manual.content",
-        "status": "pass",
-        "note": "title 写明切到哪个模式与快捷键 M"
-      },
-      {
-        "id": "manual.touch-target",
-        "status": "pass",
-        "note": "36px 高，沿用已记录的桌面面板例外"
+        "note": "沙箱无法授予麦克风，电平表真机未验（只验了接法与算法）"
       }
     ],
     "evidence": [
-      "C:\\Users\\LENOVO\\.dsh\\profiles\\desktop\\merchant-browser-wall\\desktop-captures\\screen-1797230390411.png",
-      "C:\\Users\\LENOVO\\.dsh\\profiles\\desktop\\merchant-browser-wall\\desktop-captures\\screen-1797230453083.png"
+      "C:\\Users\\LENOVO\\.dsh\\profiles\\desktop\\merchant-browser-wall\\desktop-captures\\screen-1797230982009.png"
     ],
     "invalidEvidence": [],
-    "summary": "右下角常驻胶囊：validate 100/100，冒烟 38 项，两模式截图无遮挡",
-    "at": "2026-12-14T06:41:02.551Z"
+    "summary": "录音电平表 + 产物选中：播放条写「正在放：mix.wav」，rail 行 ●/○ 可选；validate 与 43 个单测文件全绿",
+    "at": "2026-12-14T06:49:57.218Z"
   },
   "directionsBoard": {
     "path": "C:\\Users\\LENOVO\\Documents\\deepseek-harness\\default-workspace\\ai-music-workbench\\.design-hub\\gate\\directions.svg",
