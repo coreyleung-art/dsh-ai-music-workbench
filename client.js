@@ -79,6 +79,15 @@ window.__ModuleLoader__.load({
   '.mwb-mode-fab-ico{font-size:12px;color:var(--mwb-accent)}',
   '.mwb-mode-fab-arrow{font-size:12px;color:var(--mwb-ink-2);opacity:.8}',
   '.mwb-mode-fab-txt{letter-spacing:.02em}',
+  '.mwb-clip-lib{display:flex;flex-direction:column;gap:8px;border:1px solid var(--mwb-line);border-radius:10px;padding:12px;background:var(--mwb-panel)}',
+  '.mwb-clip-row{display:flex;flex-direction:column;gap:8px;padding:8px 0;border-bottom:1px dashed var(--mwb-line)}',
+  '.mwb-clip-row:last-child{border-bottom:0}',
+  '.mwb-clip-row.is-picked .mwb-clip-name{color:var(--mwb-accent)}',
+  '.mwb-clip-meta{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}',
+  '.mwb-clip-name{font-size:12px;font-family:ui-monospace,monospace;word-break:break-all}',
+  '.mwb-audio.is-clip{height:32px;width:100%}',
+  '.mwb-clip-lib .mwb-btn:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:2px}',
+  '.mwb-audio.is-clip:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:2px}',
   '.mwb-meter{display:flex;align-items:center;gap:8px}',
   '.mwb-meter-segs{display:flex;align-items:flex-end;gap:2px;height:12px}',
   '.mwb-meter-seg{width:4px;height:100%;border-radius:1px;background:var(--mwb-line)}',
@@ -590,6 +599,7 @@ class MwbBoundary extends React.Component {
       const [level, setLevel] = useState(0)
       const [recSecs, setRecSecs] = useState(0)
       const [selectedFile, setSelectedFile] = useState('')
+      const [clipBusy, setClipBusy] = useState('')
       const [clips, setClips] = useState([])
 
       const [title, setTitle] = useState('Neon Mile')
@@ -726,14 +736,7 @@ class MwbBoundary extends React.Component {
         return () => window.removeEventListener('keydown', onKey)
       }, [])
 
-      useEffect(() => {
-        fetch('/music-hub/clips?limit=6&kind=hum')
-          .then((response) => (response.ok ? response.json() : null))
-          .then((payload) => {
-            if (payload !== null && payload !== undefined && Array.isArray(payload.clips)) setClips(payload.clips)
-          })
-          .catch(() => { /* 片段列表读不到不影响主流程 */ })
-      }, [])
+      useEffect(() => { loadClips() }, [])
 
       async function runSimple() {
         const draft = simpleDraft.trim()
@@ -1677,6 +1680,7 @@ class MwbBoundary extends React.Component {
             button('哼唱 → 候选旋律', analyzeHum, { small: true, disabled: busy !== '' }),
             button('照这个旋律作曲', composeFromHum, { small: true, primary: true, disabled: humResult === null || current === null || busy !== '' }),
           ]),
+          clipLibrary(),
           humResult === null ? null : div('mwb-card', { key: 'humout' }, [
             div('mwb-cardtitle', { key: 't' }, '哼唱候选旋律'),
             div('mwb-note', { key: 'c' }, '轮廓：' + (Array.isArray(humResult.contour) ? humResult.contour.join(' · ') : '—')),
@@ -2044,6 +2048,79 @@ class MwbBoundary extends React.Component {
           const draft = simpleDraft.trim() !== '' ? simpleDraft.trim() : ('哼唱动机 ' + seed.slice(0, 4).join('-'))
           makeSongNow(draft, seed)
         })
+      }
+
+      function loadClips() {
+        fetch('/music-hub/clips?limit=20&kind=hum')
+          .then((response) => (response.ok ? response.json() : null))
+          .then((payload) => {
+            if (payload !== null && payload !== undefined && Array.isArray(payload.clips)) setClips(payload.clips)
+          })
+          .catch(() => { /* 片段库读不到不影响主流程 */ })
+      }
+
+      function clipLabel(rel) {
+        return String(rel).split('/').pop()
+      }
+
+      function useClip(clip) {
+        setVoicePath(String(clip.wav || ''))
+        setHumResult(null)
+        setNotice('已选用 ' + clipLabel(clip.rel) + '（' + String(clip.seconds) + ' 秒）：接着点「哼唱 → 候选旋律」或「用哼唱生成一首歌」')
+      }
+
+      function removeClip(clip) {
+        const rel = String(clip.rel)
+        if (clipBusy !== '') return
+        setClipBusy(rel)
+        setError('')
+        fetch('/music-hub/clips?rel=' + encodeURIComponent(rel), { method: 'DELETE' })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((payload) => {
+            setClipBusy('')
+            if (payload === null || payload.ok !== true) {
+              setError('删除失败：' + String(payload && payload.error ? payload.error : '接口没返回'))
+              return
+            }
+            if (voicePath.trim() !== '' && voicePath.trim() === String(clip.wav || '')) {
+              setVoicePath('')
+              setHumResult(null)
+            }
+            setNotice('已删除 ' + clipLabel(rel) + '（wav 与原始 webm 一起删掉）')
+            loadClips()
+          })
+          .catch(() => { setClipBusy(''); setError('删除失败：网络或接口不可用') })
+      }
+
+      // 已录片段：能重新播放、能删、能选用——不是只能"选或不选"的下拉框
+      function clipLibrary() {
+        return div('mwb-clip-lib', { key: 'clip-lib', 'aria-label': '已录片段' }, [
+          div('mwb-row', { key: 'hd' }, [
+            span('mwb-cardtitle', { key: 't' }, '已录片段 · ' + String(clips.length)),
+            button('刷新', loadClips, { small: true, ghost: true }),
+          ]),
+          clips.length === 0
+            ? span('mwb-note', { key: 'empty' }, '还没有录音：点上面的「开始录音」哼一段，这里就会出现可重播、可删除的条目。')
+            : null,
+          ...clips.map((clip) => div('mwb-clip-row' + (voicePath.trim() !== '' && voicePath.trim() === String(clip.wav || '') ? ' is-picked' : ''), { key: 'clip-' + String(clip.rel) }, [
+            div('mwb-clip-meta', { key: 'm' }, [
+              span('mwb-clip-name', { key: 'n' }, clipLabel(clip.rel)),
+              span('mwb-note', { key: 'd' }, String(clip.seconds) + ' 秒 · ' + String(Math.max(1, Math.round(Number(clip.bytes || 0) / 1024))) + 'KB · ' + String(clip.createdAt || '').slice(0, 10)),
+            ]),
+            h('audio', {
+              key: 'a',
+              className: 'mwb-audio is-clip',
+              controls: true,
+              preload: 'none',
+              src: '/music-hub/clip?path=' + encodeURIComponent(String(clip.rel)),
+              'aria-label': '重播 ' + clipLabel(clip.rel),
+            }),
+            div('mwb-row', { key: 'acts' }, [
+              button(clipBusy === String(clip.rel) ? '删除中…' : '用这段', () => useClip(clip), { small: true, disabled: clipBusy !== '' }),
+              button('删除', () => removeClip(clip), { small: true, danger: true, disabled: clipBusy !== '' }),
+            ]),
+          ])),
+        ])
       }
 
       function selectArtifact(name) {
@@ -2482,19 +2559,7 @@ class MwbBoundary extends React.Component {
               ? span('mwb-note', { key: 'h' }, voicePath.trim() === '' ? '录完会自动上传；也可以直接填音频路径' : '已就绪：' + voicePath.trim().split(/[\\/]/).pop())
               : span('mwb-note', { key: 'h2' }, '哼唱识别到 ' + String((humResult.melody || []).length) + ' 个音，平均误差 ' + String(humResult.averageError) + ' 半音'),
           ]),
-          clips.length === 0 ? null : div('mwb-row', { key: 'clip-pick' }, [
-            span('mwb-note', { key: 't' }, '之前录过：'),
-            selectBox('', (rel) => {
-              const picked = clips.find((clip) => clip.rel === rel)
-              if (picked === undefined) return
-              setVoicePath(String(picked.wav || ''))
-              setHumResult(null)
-              setNotice('已选中 ' + String(picked.rel).split('/').pop() + '（' + String(picked.seconds) + ' 秒）')
-            }, [{ value: '', label: '选一段已录的哼唱…' }].concat(clips.map((clip) => ({
-              value: String(clip.rel),
-              label: String(clip.rel).split('/').pop() + ' · ' + String(clip.seconds) + 's',
-            })))),
-          ]),
+          clipLibrary(),
           chainNote === '' ? null : div('mwb-simple-note is-done', { key: 'done', role: 'status' }, chainNote),
           notice === '' ? null : div('mwb-simple-note is-done', { key: 'notice', role: 'status' }, notice),
           error === '' ? null : div('mwb-simple-note is-error', { key: 'err', role: 'alert' }, error),

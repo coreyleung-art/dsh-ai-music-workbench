@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { addClip, annotateClip, listClips } from '../lib/clips.js'
+import { addClip, annotateClip, listClips, removeClip } from '../lib/clips.js'
 
 function makeHome() {
   const home = mkdtempSync(join(tmpdir(), 'clips-'))
@@ -79,6 +79,29 @@ test('kind 过滤：只要 hum，且给出过滤前后的总数', () => {
 
     assert.equal(listClips(home, 10, '').total, 3, '空 kind 不过滤')
     assert.equal(listClips(home, 10, 'drums').total, 0, '没有该类型就是 0')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('删除片段：索引与 wav/webm 一起消失，且拒绝跳出 uploads', () => {
+  const home = makeHome()
+  try {
+    writeFileSync(join(home, 'uploads', 'c.wav'), 'RIFF')
+    writeFileSync(join(home, 'uploads', 'c.webm'), 'RIFF')
+    addClip(home, { rel: 'uploads/c.wav', kind: 'hum', seconds: 5 })
+
+    const result = removeClip(home, 'uploads/c.wav')
+    assert.equal(result.ok, true)
+    assert.equal(result.indexRemoved, true)
+    assert.deepEqual(result.removed.sort(), ['c.wav', 'c.webm'])
+    assert.equal(existsSync(join(home, 'uploads', 'c.wav')), false)
+    assert.equal(existsSync(join(home, 'uploads', 'c.webm')), false)
+    assert.equal(listClips(home, 10, 'hum').total, 0)
+
+    assert.equal(removeClip(home, '').ok, false)
+    assert.equal(removeClip(home, '../../etc/passwd').ok, false)
+    assert.equal(existsSync(join(home, 'uploads', 'a.wav')), true, '别的片段不受影响')
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

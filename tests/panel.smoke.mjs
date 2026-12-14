@@ -113,5 +113,12 @@ checks.push(['mode fab says what you get next', html.includes('简单模式') &&
 checks.push(['mode toggle not duplicated in header', (html.match(/class="mwb-mode-fab"/g) || []).length === 1 && (htmlPro.match(/class="mwb-mode-fab"/g) || []).length === 1])
 checks.push(['mode fab has hover/focus states in css', html.includes('.mwb-mode-fab:focus-visible') && html.includes('.mwb-mode-fab:hover')])
 checks.push(['mode fab clears timeline + player bar (pro mode)', html.includes('.mwb-root:not(.is-simple) .mwb-mode-fab{bottom:172px}')])
+// 已录片段要给目录（可重播/可删），不是下拉框
+checks.push(['clip library rendered in simple mode', html.includes('已录片段 · ') && html.includes('mwb-clip-lib')])
+checks.push(['clip library is in the voice panel too', htmlPro.includes('mwb-clip-lib')])
+checks.push(['clip library empty state explains what to do', html.includes('还没有录音')])
+checks.push(['old clip dropdown is gone', html.includes('选一段已录的哼唱') === false])
+checks.push(['clip rows can replay the uploaded wav', code.includes('/music-hub/clip?path=')])
+checks.push(['clip rows can delete (DELETE /music-hub/clips)', code.includes("fetch('/music-hub/clips?rel=' + encodeURIComponent(rel), { method: 'DELETE' })")])
 for (const [label, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + label)
 if (!checks.every(([, ok]) => ok)) process.exitCode = 1
