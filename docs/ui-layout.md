@@ -182,6 +182,14 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
     - 注意：`trace` 只记录**新代码生效之后**发生的阶段，旧工程的历史为空是正常的。
     - 「微调后重跑」：排列（close/drop2/open/quartal）× 律动（tight/mpc54/triplet/lazy）× 是否用当前哼唱作种子，
       点一次依次跑 `compose` + `mix(render)`，完成后刷新产物并重新读工程，新 mix.wav 的 mtime 就是新时间。
+26. **每次生成是独立片段（take），不是覆盖同一份**：
+    - 每次 `mix render` 成功后把 `mix.wav` 复制成 `takes/take-NN.wav`，并往 `project.takes` 追加
+      `{id, engine, model, seed, audioPath, note, loudness, createdAt}`；`mix.wav` 只保留"最新一次"。
+    - `compose` 的 trace 记录 `variantSeed`；客户端每次点生成/重跑都传一个新的 `freshVariantSeed()`（1000–901000），
+      所以"按几次就是几段不同的片段"，种子进 trace/take 后可复现同一段。
+    - 右栏「生成的片段 · N」逐条列出 take：`take-02 · 时间 · -16.4 LUFS · 种子 4021` + 原生播放器
+      （`GET /music-hub/audio?slug=&file=takes/take-02.wav`，支持 Range）。
+    - 实测（临时工程，已删）：同工程两次 render 得到 `take-01`/`take-02`，sha1 分别为 `18671cc29173` 与 `7b6cde196c9f` —— 内容确实不同。
 
 ## 4. 已知丢失、待重建（按优先级）
 
