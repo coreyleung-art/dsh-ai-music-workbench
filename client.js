@@ -89,6 +89,8 @@ window.__ModuleLoader__.load({
   '.mwb-note.is-ok{color:var(--mwb-ok)}',
   '.mwb-diag{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--mwb-line);border-radius:8px;background:var(--mwb-panel-2)}',
   '.mwb-note.is-warn{color:var(--mwb-accent)}',
+  '.mwb-input{display:flex;flex-direction:column;gap:8px;border:1px solid var(--mwb-line);border-radius:10px;padding:12px;background:var(--mwb-panel)}',
+  '.mwb-input .mwb-select{width:100%}',
   '.mwb-clip-lib{display:flex;flex-direction:column;gap:8px;border:1px solid var(--mwb-line);border-radius:10px;padding:12px;background:var(--mwb-panel)}',
   '.mwb-clip-row{display:flex;flex-direction:column;gap:8px;padding:8px 0;border-bottom:1px dashed var(--mwb-line)}',
   '.mwb-clip-row:last-child{border-bottom:0}',
@@ -663,6 +665,10 @@ class MwbBoundary extends React.Component {
       const [selectedFile, setSelectedFile] = useState('')
       const [clipBusy, setClipBusy] = useState('')
       const [diag, setDiag] = useState(null)
+      const [inputs, setInputs] = useState([])
+      const [inputDevice, setInputDevice] = useState('')
+      const [rawInput, setRawInput] = useState(false)
+      const [inputNote, setInputNote] = useState('')
       const [tweakVoicing, setTweakVoicing] = useState('')
       const [tweakHumanize, setTweakHumanize] = useState('')
       const [tweakSeed, setTweakSeed] = useState(true)
@@ -809,6 +815,19 @@ class MwbBoundary extends React.Component {
       }, [])
 
       useEffect(() => { loadClips() }, [])
+
+      useEffect(() => {
+        try {
+          const saved = window.localStorage.getItem('music-hub:input')
+          if (typeof saved === 'string' && saved !== '') setInputDevice(saved)
+        } catch { /* 忽略 */ }
+        refreshInputs()
+        const devices = typeof navigator !== 'undefined' && navigator !== null && navigator.mediaDevices ? navigator.mediaDevices : null
+        if (devices === null || typeof devices.addEventListener !== 'function') return undefined
+        const onChange = () => { refreshInputs() }
+        devices.addEventListener('devicechange', onChange)
+        return () => devices.removeEventListener('devicechange', onChange)
+      }, [])
 
       async function runSimple() {
         const draft = simpleDraft.trim()
@@ -1758,6 +1777,7 @@ class MwbBoundary extends React.Component {
             button('哼唱 → 候选旋律', analyzeHum, { small: true, disabled: busy !== '' }),
             button('照这个旋律作曲', composeFromHum, { small: true, primary: true, disabled: humResult === null || current === null || busy !== '' }),
           ]),
+          inputPanel(),
           clipLibrary(),
           humResult === null ? null : div('mwb-card', { key: 'humout' }, [
             div('mwb-cardtitle', { key: 't' }, '哼唱候选旋律'),
@@ -2187,6 +2207,24 @@ class MwbBoundary extends React.Component {
       }
 
       // 已录片段：能重新播放、能删、能选用——不是只能"选或不选"的下拉框
+      // 输入通道管理器：设备层（选哪个麦克风）+ 通道层（是否原始信号）
+      function inputPanel() {
+        return div('mwb-input', { key: 'input', 'aria-label': '输入通道' }, [
+          div('mwb-row', { key: 'hd' }, [
+            span('mwb-cardtitle', { key: 't' }, '输入通道'),
+            button('刷新设备', () => { refreshInputs().then(() => setNotice('设备列表已刷新')) }, { small: true, ghost: true }),
+            button(recording === true ? '录着…' : '试 3 秒', testInput, { small: true, disabled: recording === true }),
+          ]),
+          selectBox(inputDevice, pickInput, [{ value: '', label: '系统默认输入' }].concat(inputs.map((device) => ({
+            value: String(device.deviceId),
+            label: inputLabel(device),
+          })))),
+          check(rawInput, setRawInput, '按原始信号录（关掉 AGC / 降噪 / 回声消除）——音乐录更准，底噪也会进来'),
+          span('mwb-note', { key: 'n', 'aria-live': 'polite' }, inputNote),
+          recording === true ? levelMeter() : null,
+        ])
+      }
+
       function clipLibrary() {
         return div('mwb-clip-lib', { key: 'clip-lib', 'aria-label': '已录片段' }, [
           div('mwb-row', { key: 'hd' }, [
@@ -2327,6 +2365,72 @@ class MwbBoundary extends React.Component {
       }
 
       // 录音时把麦克风接到 AnalyserNode，实时算 RMS 驱动电平条——让"正在录"看得见
+      function inputLabel(device) {
+        const name = String((device && device.label) || '').trim()
+        if (name === '') return '麦克风（未命名，先允许权限）'
+        return name
+      }
+
+      function refreshInputs() {
+        const devices = typeof navigator !== 'undefined' && navigator !== null && navigator.mediaDevices ? navigator.mediaDevices : null
+        if (devices === null || typeof devices.enumerateDevices !== 'function') {
+          setInputNote('这个环境拿不到设备列表（需要 https 或 localhost）')
+          return Promise.resolve([])
+        }
+        return devices.enumerateDevices().then((list) => {
+          const audioInputs = list.filter((device) => device.kind === 'audioinput')
+          setInputs(audioInputs)
+          const named = audioInputs.filter((device) => String(device.label || '').trim() !== '')
+          setInputNote(audioInputs.length === 0
+            ? '没检测到麦克风：插上设备后点「刷新设备」'
+            : named.length === 0
+              ? '看到 ' + String(audioInputs.length) + ' 个输入，但名字被浏览器遮住了——先点一次录音允许权限'
+              : '检测到 ' + String(audioInputs.length) + ' 个输入设备')
+          return audioInputs
+        }).catch(() => {
+          setInputNote('读设备列表失败')
+          return []
+        })
+      }
+
+      function pickInput(deviceId) {
+        const next = String(deviceId || '')
+        setInputDevice(next)
+        try { window.localStorage.setItem('music-hub:input', next) } catch { /* 忽略 */ }
+        const picked = inputs.find((device) => String(device.deviceId) === next)
+        setNotice(picked === undefined ? '已改用系统默认输入' : '输入通道改成：' + inputLabel(picked))
+      }
+
+      function audioConstraints() {
+        const base = {
+          echoCancellation: rawInput !== true,
+          noiseSuppression: rawInput !== true,
+          autoGainControl: rawInput !== true,
+        }
+        if (inputDevice !== '') base.deviceId = { exact: inputDevice }
+        return base
+      }
+
+      function testInput() {
+        const devices = typeof navigator !== 'undefined' && navigator !== null && navigator.mediaDevices ? navigator.mediaDevices : null
+        if (devices === null || typeof devices.getUserMedia !== 'function') { setError('这个环境拿不到麦克风'); return }
+        setError('')
+        setInputNote('正在开 3 秒试音……对着麦克风说话/哼一声')
+        devices.getUserMedia({ audio: audioConstraints() }).then((stream) => {
+          startMeter(stream)
+          const track = stream.getAudioTracks()[0]
+          const settings = track !== undefined && typeof track.getSettings === 'function' ? track.getSettings() : {}
+          refreshInputs()
+          setTimeout(() => {
+            stopMeter()
+            try { stream.getTracks().forEach((item) => item.stop()) } catch { /* 忽略 */ }
+            setInputNote('试音结束 · 实际使用：' + (String(settings.deviceId || '') === '' ? '默认设备' : inputLabel(inputs.find((item) => String(item.deviceId) === String(settings.deviceId)) || { label: '设备 ' + String(settings.deviceId).slice(0, 6) })) + (settings.sampleRate ? ' · ' + String(settings.sampleRate) + ' Hz' : ''))
+          }, 3000)
+        }).catch((error) => {
+          setInputNote('打不开这个输入：' + String(error && error.message ? error.message : error))
+        })
+      }
+
       function startMeter(stream) {
         const Ctx = typeof window !== 'undefined' && window !== null ? (window.AudioContext || window.webkitAudioContext) : null
         if (typeof Ctx !== 'function') return
@@ -2390,7 +2494,13 @@ class MwbBoundary extends React.Component {
         const devices = typeof navigator !== 'undefined' && navigator !== null && navigator.mediaDevices ? navigator.mediaDevices : null
         if (devices === null || typeof devices.getUserMedia !== 'function') { setError('这个环境拿不到麦克风（需要 https 或 localhost）'); return }
         if (typeof MediaRecorder !== 'function') { setError('这个浏览器不支持 MediaRecorder'); return }
-        devices.getUserMedia({ audio: true }).then((stream) => {
+        devices.getUserMedia({ audio: audioConstraints() }).then((stream) => {
+          const usedTrack = stream.getAudioTracks()[0]
+          const usedSettings = usedTrack !== undefined && typeof usedTrack.getSettings === 'function' ? usedTrack.getSettings() : {}
+          if (inputDevice !== '' && String(usedSettings.deviceId || '') !== '' && String(usedSettings.deviceId) !== inputDevice) {
+            setNotice('浏览器没给到选中的设备，已退回：' + String(usedSettings.deviceId).slice(0, 6))
+          }
+          refreshInputs()
           const chunks = []
           const recorder = new MediaRecorder(stream)
           const autoStop = setTimeout(() => {
@@ -2843,6 +2953,7 @@ class MwbBoundary extends React.Component {
               ? span('mwb-note', { key: 'h' }, voicePath.trim() === '' ? '录完会自动上传；也可以直接填音频路径' : '已就绪：' + voicePath.trim().split(/[\\/]/).pop())
               : span('mwb-note', { key: 'h2' }, '哼唱识别到 ' + String((humResult.melody || []).length) + ' 个音，平均误差 ' + String(humResult.averageError) + ' 半音'),
           ]),
+          inputPanel(),
           clipLibrary(),
           chainNote === '' ? null : div('mwb-simple-note is-done', { key: 'done', role: 'status' }, chainNote),
           notice === '' ? null : div('mwb-simple-note is-done', { key: 'notice', role: 'status' }, notice),

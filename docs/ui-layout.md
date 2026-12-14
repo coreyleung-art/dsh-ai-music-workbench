@@ -209,6 +209,16 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
     - 判定阈值：削波比 > 0.1% → clip；工频 > -55 dB → hum；嘶声 > -75 dB → hiss；RMS < -40 dB → quiet；|DC| > 0.01 → dc；
     - 单测 `tests/audio-diag.test.mjs` 用合成信号覆盖：纯 50Hz 判 hum、满幅方波判 clip、-46dB 正弦判 quiet、
       300Hz 不误判工频、直流偏置被识别、空数据报错。
+29. **输入通道管理器**（`.mwb-input`，声纹分区与简单模式各一份）：
+    - 借鉴 DAW 的两层模型：**设备层**（Ableton：Preferences → Audio → Audio Device；Reaper：Preferences → Device）
+      + **通道层**（Ableton 的 Input Config / 轨道 Input 选择）。浏览器对应 `enumerateDevices()` 列 `audioinput`、
+      `getUserMedia({audio:{deviceId:{exact}}})` 选设备、`devicechange` 监听插拔。
+    - 面板：设备下拉（`系统默认输入` + 每个 `audioinput` 的 label）+「刷新设备」+「试 3 秒」（开流 → 电平表 → 报
+      实际 `track.getSettings().deviceId` 与 `sampleRate`）+「按原始信号录」开关（关 AGC/降噪/回声消除）。
+    - 选择存 `localStorage['music-hub:input']`；录音时用它构造 constraints，并在 `track.getSettings().deviceId`
+      与选择不一致时提示"浏览器没给到选中的设备，已退回"。
+    - 权限未授予前 label 为空：提示"名字被浏览器遮住了——先点一次录音允许权限"，不假装能选到设备。
+    - 冒烟断言 7 条：面板存在、enumerateDevices、devicechange、exact deviceId、试 3 秒、原始信号开关、本地记忆。
 
 ## 4. 已知丢失、待重建（按优先级）
 

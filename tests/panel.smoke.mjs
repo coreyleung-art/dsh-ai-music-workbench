@@ -120,5 +120,13 @@ checks.push(['clip library empty state explains what to do', html.includes('还�
 checks.push(['old clip dropdown is gone', html.includes('选一段已录的哼唱') === false])
 checks.push(['clip rows can replay the uploaded wav', code.includes('/music-hub/clip?path=')])
 checks.push(['clip rows can delete (DELETE /music-hub/clips)', code.includes("fetch('/music-hub/clips?rel=' + encodeURIComponent(rel), { method: 'DELETE' })")])
+// 输入通道管理器：设备层 + 通道层
+checks.push(['input channel panel rendered', html.includes('输入通道') && html.includes('mwb-input')])
+checks.push(['input panel can list devices', code.includes('enumerateDevices()')])
+checks.push(['input panel listens to devicechange', code.includes("addEventListener('devicechange'")])
+checks.push(['recording uses the chosen device (exact)', code.includes('base.deviceId = { exact: inputDevice }')])
+checks.push(['input panel can test the device for 3s', code.includes("'试 3 秒'") && html.includes('试 3 秒')])
+checks.push(['raw signal toggle exists', html.includes('按原始信号录')])
+checks.push(['chosen device is remembered', code.includes("localStorage.setItem('music-hub:input'")])
 for (const [label, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + label)
 if (!checks.every(([, ok]) => ok)) process.exitCode = 1
