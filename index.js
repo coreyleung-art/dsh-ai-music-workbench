@@ -510,6 +510,7 @@ export async function runOperation(ctx, op, payload) {
       counterpoint: args.counterpoint,
       persona: args.persona,
       melodySeed: Array.isArray(args.melodySeed) ? args.melodySeed.map(Number).filter((value) => Number.isFinite(value)) : undefined,
+      seedSections: args.seedSections === 'vocal' ? 'vocal' : undefined,
     }
     let search = null
     let composition = null
@@ -1563,6 +1564,7 @@ function toolDefinition(ctx) {
         lra: { type: 'number', description: 'mix master：目标 LRA，默认 11' },
         out: { type: 'string', description: 'mix master：输出文件路径' },
         melodySeed: { type: 'array', items: { type: 'number' }, description: 'compose：哼唱得到的 MIDI 音高序列，用作主歌旋律种子（会吸附到调内音）' },
+        seedSections: { type: 'string', enum: ['first', 'vocal'], description: 'compose：哼唱种子用在哪些段落。first=只第一段歌唱（默认），vocal=每种歌唱段落各一次，重复段落仍做动机发展' },
         search: { type: ['boolean', 'number'], description: 'compose：候选数（true=8，上限 24），按六轴评分选最优' },
         arrange: { type: 'boolean', description: 'compose：是否加段落边界 fill/transition 与密度预算' },
         counterpoint: { type: ['boolean', 'object'], additionalProperties: true, description: 'compose/counterpoint：true 或 {species, mode}，给副歌与桥段写一条对位线（第 6 轨）' },

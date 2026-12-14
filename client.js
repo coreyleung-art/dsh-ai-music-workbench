@@ -550,6 +550,7 @@ class MwbBoundary extends React.Component {
       const [recording, setRecording] = useState(false)
       const recorderRef = useRef(null)
       const [humResult, setHumResult] = useState(null)
+      const [humAllSections, setHumAllSections] = useState(false)
 
       const [title, setTitle] = useState('Neon Mile')
       const [artist, setArtist] = useState('')
@@ -1588,6 +1589,7 @@ class MwbBoundary extends React.Component {
             span('mwb-note', { key: 'rec' }, recording === true ? '录音中……再点一次结束' : '录完自动上传并填进上面的路径'),
           ]),
           div('mwb-row', { key: 'hum' }, [
+            check(humAllSections, setHumAllSections, '副歌也跟随哼唱（每种歌唱段落各用一次）'),
             button('哼唱 → 候选旋律', analyzeHum, { small: true, disabled: busy !== '' }),
             button('照这个旋律作曲', composeFromHum, { small: true, primary: true, disabled: humResult === null || current === null || busy !== '' }),
           ]),
@@ -1959,7 +1961,7 @@ class MwbBoundary extends React.Component {
         const seed = melody.map((note) => Number(note && note.midi)).filter((value) => Number.isFinite(value))
         if (seed.length < 2) { setError('哼唱只识别到 ' + String(seed.length) + ' 个音，太短了'); return }
         setError('')
-        run('compose', { slug: current.slug, melodySeed: seed }, '照哼唱作曲').then((result) => {
+        run('compose', { slug: current.slug, melodySeed: seed, seedSections: humAllSections === true ? 'vocal' : 'first' }, '照哼唱作曲').then((result) => {
           if (result.ok === true) {
             setNotice('主歌旋律已按哼唱重写：' + String(seed.length) + ' 个音')
             openProject(current.slug)
@@ -2040,26 +2042,28 @@ class MwbBoundary extends React.Component {
         if (metronome !== true) return undefined
         const tempo = Number(shellPlan.bpm) > 0 ? Number(shellPlan.bpm) : 108
         const meterId = (shellPlan.meter && shellPlan.meter.id) || '4/4'
-        // 循环打开时，节拍器跟循环区间同长，并在收尾留一拍，听起来就是"循环换气"
         const looped = loopOn === true ? loopRangeSeconds({ from: loopFrom, to: loopTo }, tempo, meterId) : null
         const bars = looped !== null && looped.ok === true ? Math.max(1, Number(loopTo) - Number(loopFrom) + 1) : 1
         const gap = looped !== null && looped.ok === true ? 1 : 0
-        // 播服务端生成的真实 WAV：同一份字节可下载试听，也能被单测验证波形
         const src = '/music-hub/click?bpm=' + encodeURIComponent(String(tempo)) + '&meter=' + encodeURIComponent(meterId) + '&bars=' + String(bars) + '&gap=' + String(gap)
         let audio = null
-        try {
-          audio = new Audio(src)
-          audio.loop = true
-          audio.volume = 0.6
-          const played = audio.play()
-          if (played !== undefined && played !== null && typeof played.catch === 'function') {
-            played.catch(() => setNotice('节拍器被浏览器拦了自动播放，点一下页面再试'))
+        // 防抖：循环小节是输入框，每敲一个字符都重建音频会听见"咔"的一声
+        const timer = setTimeout(() => {
+          try {
+            audio = new Audio(src)
+            audio.loop = true
+            audio.volume = 0.6
+            const played = audio.play()
+            if (played !== undefined && played !== null && typeof played.catch === 'function') {
+              played.catch(() => setNotice('节拍器被浏览器拦了自动播放，点一下页面再试'))
+            }
+          } catch {
+            audio = null
+            setNotice('这个环境不支持音频播放，节拍器不可用')
           }
-        } catch {
-          audio = null
-          setNotice('这个环境不支持音频播放，节拍器不可用')
-        }
+        }, 350)
         return () => {
+          clearTimeout(timer)
           if (audio === null) return
           try { audio.pause() } catch { /* 忽略 */ }
           try { audio.src = '' } catch { /* 忽略 */ }

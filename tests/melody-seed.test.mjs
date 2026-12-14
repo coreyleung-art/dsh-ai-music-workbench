@@ -49,3 +49,21 @@ test('种子太短（<2 音）时忽略，不报错', () => {
   assert.equal(out.ok, true)
   assert.equal(messages(out).some((text) => text.includes('哼唱种子')), false)
 })
+
+test("seedSections='vocal'：每种歌唱段落各用一次种子，器乐段不动", () => {
+  const out = compose({ plan, melodySeed: [60, 62, 64, 67], seedSections: 'vocal' })
+  assert.equal(out.ok, true)
+  const seeded = messages(out).filter((text) => text.includes('哼唱种子'))
+  assert.ok(seeded.length >= 2, '至少主歌与副歌各一条，实际 ' + seeded.length)
+  const kinds = new Set(out.sections.filter((section) => section.instrumental !== true).map((section) => section.kind))
+  assert.ok(seeded.length <= kinds.size, '同类型段落不该重复写种子')
+  const intro = out.sections.find((section) => section.instrumental === true)
+  if (intro !== undefined) {
+    assert.equal(intro.melody.length > 0, true, '器乐段仍应生成旋律')
+  }
+})
+
+test("默认 seedSections='first' 只有一条种子警告", () => {
+  const out = compose({ plan, melodySeed: [60, 62, 64, 67] })
+  assert.equal(messages(out).filter((text) => text.includes('哼唱种子')).length, 1)
+})
