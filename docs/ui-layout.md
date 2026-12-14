@@ -85,6 +85,10 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
    提交走纯函数 `buildPlanOverride(shellPlan, shellSpec, {label, value})` 校验（BPM 40–220 整数、
    KEY 形如 `F# minor`、METER 形如 `4/4`），再以 `plan` op 写回——**标题不变 → slug 不变 → 合并回同一工程**，
    并带回当前 `structure` 以免改动编排。成功后在简单/专业两种模式下都显示 `notice`。
+8. **走带只有一行**（`.mwb-transport` 用 `flex-wrap:nowrap` + `overflow-x:auto`）：
+   顺序是 `▶ | 工程名+副标题 | BPM KEY METER BARS | 工程 ▾`。
+   项目目录 / 项目下拉 / 刷新列表 / 新建蓝图都在 `.mwb-popover`（`id="mwb-project-menu"`）里，
+   由右上「工程 ▾ / 工程 ▴」开合（`aria-expanded` 同步），默认不渲染；简单模式没有这个按钮。
 
 ## 4. 已知丢失、待重建（按优先级）
 
@@ -93,7 +97,7 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
 | 优先 | 功能 | 备注 |
 |---|---|---|
 | ~~P0~~ | ~~简单模式（一句话做歌 + 一键产物卡）~~ | ✅ 已恢复（`v0.3.0-simple`）：`.mwb-simple`、`is-simple`、模式切换 |
-| P1 | 走带条压缩为一行 + 「工程 ▾」弹层 | 简单模式下走带已省略工具栏；专业模式仍占两行 |
+| ~~P1~~ | ~~走带条压缩为一行 + 「工程 ▾」弹层~~ | ✅ 已做（`v0.5.0-transport`）：走带 `flex-wrap:nowrap`，工具栏进 `.mwb-popover` |
 | ~~P1~~ | ~~BPM / KEY / METER 点开就地编辑~~ | ✅ 已做（`v0.4.0-readout`）：点读数 → 输入框 → Enter/失焦提交 → `plan` 合并回同一工程 |
 | P1 | 步骤条（方向→蓝图→作曲→渲染）+ 点击跳转 | `.mwb-steps` |
 | P2 | 节拍器 / 循环区间 | 走带右侧开关 |
