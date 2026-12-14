@@ -69,6 +69,7 @@ window.__ModuleLoader__.load({
   '.mwb-player-time{font-size:12px;font-variant-numeric:tabular-nums;color:var(--mwb-ink)}',
   '.mwb-player-name{font-size:12px;color:var(--mwb-ink-2)}',
   '.mwb-player-loop{font-size:11px;color:var(--mwb-accent);border:1px solid var(--mwb-accent);border-radius:999px;padding:1px 8px;margin-left:auto}',
+  '.mwb-pre{white-space:pre-wrap;font-size:11px;line-height:1.6;color:var(--mwb-ink-2);background:var(--mwb-panel);border:1px solid var(--mwb-line);border-radius:8px;padding:8px;margin:6px 0 0;max-height:180px;overflow:auto}',
   '.mwb-popover .mwb-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}',
   '.mwb-transport-name{font-size:13px;font-weight:600;letter-spacing:.01em}',
   '.mwb-transport-sub{font-size:12px;color:var(--mwb-ink-2)}',
@@ -535,6 +536,7 @@ class MwbBoundary extends React.Component {
       const audioRef = useRef(null)
       const [recording, setRecording] = useState(false)
       const recorderRef = useRef(null)
+      const [humResult, setHumResult] = useState(null)
 
       const [title, setTitle] = useState('Neon Mile')
       const [artist, setArtist] = useState('')
@@ -1569,6 +1571,19 @@ class MwbBoundary extends React.Component {
             button(recording === true ? '停止录音' : '开始录音（哼唱 / 人声）', recording === true ? stopRecording : startRecording, { small: true, primary: recording !== true }),
             span('mwb-note', { key: 'rec' }, recording === true ? '录音中……再点一次结束' : '录完自动上传并填进上面的路径'),
           ]),
+          div('mwb-row', { key: 'hum' }, [
+            button('哼唱 → 候选旋律', analyzeHum, { small: true, disabled: busy !== '' }),
+            button('照这个旋律作曲', composeFromHum, { small: true, primary: true, disabled: humResult === null || current === null || busy !== '' }),
+          ]),
+          humResult === null ? null : div('mwb-card', { key: 'humout' }, [
+            div('mwb-cardtitle', { key: 't' }, '哼唱候选旋律'),
+            div('mwb-note', { key: 'c' }, '轮廓：' + (Array.isArray(humResult.contour) ? humResult.contour.join(' · ') : '—')),
+            div('mwb-note', { key: 'q' }, '量化：' + (Array.isArray(humResult.melody) ? humResult.melody.map((note) => note.midi).join(' · ') : '—')),
+            div('mwb-note', { key: 'e' }, '平均误差 ' + String(humResult.averageError === undefined ? '?' : humResult.averageError) + ' 半音'),
+            typeof humResult.text === 'string' && humResult.text !== ''
+              ? h('pre', { key: 'p', className: 'mwb-pre' }, String(humResult.text).slice(0, 600))
+              : null,
+          ]),
           ]),
           div('mwb-row', { key: 'r' }, [
             button('分析', runVoice, { primary: true, disabled: busy !== '' }),
@@ -1907,6 +1922,32 @@ class MwbBoundary extends React.Component {
           if (result.ok === true) {
             setNotice('已删除第 ' + String(index + 1) + ' 段')
             openProject(current.slug)
+          }
+        })
+      }
+
+      function analyzeHum() {
+        const target = voicePath.trim()
+        if (target === '') { setError('先录一段哼唱，或填一个音频路径'); return }
+        setHumResult(null)
+        setError('')
+        const scaleName = /minor/i.test(String(shellPlan.key || '')) ? 'minor' : 'major'
+        run('intake', { topic: 'humming', path: target, scale: scaleName }, '哼唱 → 候选旋律').then((result) => {
+          if (result.ok === true) setHumResult(result)
+        })
+      }
+
+      function composeFromHum() {
+        if (humResult === null || current === null || busy !== '') return
+        const melody = Array.isArray(humResult.melody) ? humResult.melody : []
+        const seed = melody.map((note) => Number(note && note.midi)).filter((value) => Number.isFinite(value))
+        if (seed.length < 2) { setError('哼唱只识别到 ' + String(seed.length) + ' 个音，太短了'); return }
+        setError('')
+        run('compose', { slug: current.slug, melodySeed: seed }, '照哼唱作曲').then((result) => {
+          if (result.ok === true) {
+            setNotice('主歌旋律已按哼唱重写：' + String(seed.length) + ' 个音')
+            openProject(current.slug)
+            loadArtifacts()
           }
         })
       }
