@@ -89,6 +89,23 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
    顺序是 `▶ | 工程名+副标题 | BPM KEY METER BARS | 工程 ▾`。
    项目目录 / 项目下拉 / 刷新列表 / 新建蓝图都在 `.mwb-popover`（`id="mwb-project-menu"`）里，
    由右上「工程 ▾ / 工程 ▴」开合（`aria-expanded` 同步），默认不渲染；简单模式没有这个按钮。
+9. **步骤条**（`.mwb-steps`，仅专业模式）：方向 → 蓝图 → 作曲 → 渲染，四步状态来自纯函数
+   `computeStepDone(current, artifacts)`（渲染完成 = 产物里有 `.wav`）。已完成的显示 `✓` 并变绿，
+   当前分区高亮；点击跳到对应分区（方向/蓝图→`plan`，作曲→`compose`，渲染→`master`）。
+   没打开工程时除「方向」外都 `disabled`。
+10. **节拍器 / 循环**（走带右侧）：
+    - 节拍器 `.mwb-toggle` 按当前 BPM 用 WebAudio 振荡器打拍子（`setInterval` 间隔 `60000/bpm`）；
+      环境不支持 AudioContext 时降级为提示，不报错。
+    - 循环开启后出现两个小节输入（`.mwb-loop-input`），换算用纯函数
+      `loopRangeSeconds({from,to}, bpm, meterId)`，公式 `每小节秒数 = (60/bpm) × 分子 × (4/分母)`；
+      播放条 `timeupdate` 超过终点会跳回起点，播放条右侧显示「循环 a–b 小节」。
+11. **时间轴交互**：每段 `.mwb-seg` 内是「定位按钮 `.mwb-seg-seek` + 删除按钮 `.mwb-seg-del`」。
+    定位用纯函数 `sectionStartSeconds(sections, index, bpm, meterId)` 算起点秒数并写进 `<audio>`；
+    删除调 `structure` op 写回（至少保留一段，忙碌时禁用）。
+12. **播放条 `.mwb-player`**（通栏、产物有 wav 才出现）：隐藏 `<audio>` + 播放/暂停 + `分:秒 / 分:秒` + 文件名。
+13. **录音**（声纹分区）：`MediaRecorder` 录 hum/人声 → `POST /music-hub/upload?name=hum-<时间戳>.webm`
+    （原始字节）→ `lib/upload.js` 的 `saveUpload` 落到 `<hub>/uploads/` → 自动填进「参考人声路径」，
+    接着点「分析声纹」。麦克风不可用/权限被拒时给中文提示，不静默失败。
 
 ## 4. 已知丢失、待重建（按优先级）
 
@@ -103,6 +120,7 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
 | P2 | 节拍器 / 循环区间 | 走带右侧开关 |
 | P2 | 片段删除、播放条 | 时间轴与 rail |
 | P2 | 录音条（hum/voice） | 声纹分区 |
+| ~~P2~~ | ~~步骤条 / 节拍器·循环 / 片段删除·播放条 / 录音~~ | ✅ 已做（`v0.6.0-p2`），见下方第 9–12 条 |
 
 ## 5. 改动规则（事故后立的硬规矩）
 
