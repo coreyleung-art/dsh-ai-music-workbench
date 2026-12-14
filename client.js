@@ -37,7 +37,12 @@ window.__ModuleLoader__.load({
   '.mwb-recent-item:hover{border-color:var(--mwb-accent)}',
   ':root{--mwb-accent:var(--dsw-alias-brand-primary,#e0a44a);--mwb-ink:var(--dsw-alias-label-primary,#f2efe9);--mwb-ink-2:var(--dsw-alias-label-secondary,#a8a49c);--mwb-line:var(--dsw-alias-border-l1,#2e2b27);--mwb-panel:var(--dsw-alias-bg-layer-1,#171614);--mwb-panel-2:var(--dsw-alias-bg-layer-2,#1e1c19);--mwb-radius:10px;--mwb-gap:12px}',
   '.mwb-root{display:grid;grid-template-columns:auto minmax(0,1fr) 200px;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--mwb-gap);padding:16px 16px 20px;background:var(--mwb-panel);color:var(--mwb-ink);min-height:100%;max-width:1440px;margin:0 auto;box-sizing:border-box}',
-  '.mwb-transport{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:linear-gradient(180deg,var(--mwb-panel-2),var(--mwb-panel))}',
+  '.mwb-transport{grid-column:1/-1;display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:linear-gradient(180deg,var(--mwb-panel-2),var(--mwb-panel))}',
+  '.mwb-toolbar-toggle{margin-left:auto;appearance:none;border:1px solid var(--mwb-line);border-radius:8px;background:var(--mwb-panel);color:var(--mwb-ink);font:inherit;font-size:12px;padding:6px 10px;cursor:pointer;white-space:nowrap}',
+  '.mwb-toolbar-toggle:hover{border-color:var(--mwb-accent)}',
+  '.mwb-toolbar-toggle:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:1px}',
+  '.mwb-popover{grid-column:1/-1;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2);padding:12px}',
+  '.mwb-popover .mwb-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}',
   '.mwb-transport-name{font-size:13px;font-weight:600;letter-spacing:.01em}',
   '.mwb-transport-sub{font-size:12px;color:var(--mwb-ink-2)}',
   '.mwb-readout{display:flex;flex-direction:column;gap:2px;min-width:56px}',
@@ -438,6 +443,7 @@ class MwbBoundary extends React.Component {
       const [editingReadout, setEditingReadout] = useState('')
       const [readoutValue, setReadoutValue] = useState('')
       const [readoutGuard] = useState(() => ({ busy: false }))
+      const [projectMenu, setProjectMenu] = useState(false)
 
       const [title, setTitle] = useState('Neon Mile')
       const [artist, setArtist] = useState('')
@@ -1792,7 +1798,14 @@ class MwbBoundary extends React.Component {
           div('mwb-transport-sub', { key: 's' }, current === null ? '先生成蓝图' : String(current.slug) + ' · ' + String(shellSpec.genreLabel || shellSpec.genreId || 'pop')),
         ]),
         ...transportReadouts.map(([label, value]) => readoutCell(label, value)),
-        simpleMode === true ? null : div('mwb-row', { key: 'act' }, [toolbar]),
+        simpleMode === true ? null : h('button', {
+          key: 'projmenu',
+          type: 'button',
+          className: 'mwb-toolbar-toggle',
+          'aria-expanded': projectMenu === true ? 'true' : 'false',
+          'aria-controls': 'mwb-project-menu',
+          onClick: () => setProjectMenu(projectMenu !== true),
+        }, projectMenu === true ? '工程 ▴' : '工程 ▾'),
       ])
 
       const nav = h('nav', { key: 'nav', className: 'mwb-nav', role: 'tablist', 'aria-label': '工作台分区' }, tabs.map((entry) =>
@@ -1892,6 +1905,9 @@ class MwbBoundary extends React.Component {
       return div(simpleMode === true ? 'mwb-root is-simple' : 'mwb-root', {}, [
         h('style', { key: 'style', dangerouslySetInnerHTML: { __html: CSS_TEXT } }),
         transport,
+        projectMenu === true && simpleMode !== true
+          ? div('mwb-popover', { key: 'projpop', id: 'mwb-project-menu' }, [toolbar])
+          : null,
         simpleMode === true ? null : nav,
         div('main', { key: 'main', className: 'mwb-main' }, [
           header,
