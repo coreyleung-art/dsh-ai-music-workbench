@@ -573,12 +573,16 @@ class MwbBoundary extends React.Component {
         readoutGuard.busy = true
         setTimeout(() => { readoutGuard.busy = false }, 500)
         setError('')
+        const confirm = () => {
+          setNotice(label + ' 已改为 ' + String(readoutValue).trim())
+          loadArtifacts()
+        }
         run('plan', check.payload, '改 ' + label).then((result) => {
-          if (result.ok === true) {
-            setNotice(label + ' 已改为 ' + String(readoutValue).trim())
-            if (result.slug !== undefined && result.slug !== '') openProject(result.slug)
-            loadArtifacts()
-          }
+          if (result.ok !== true) return
+          if (result.slug === undefined || result.slug === '') { confirm(); return }
+          const reload = openProject(result.slug)
+          if (reload !== undefined && reload !== null && typeof reload.then === 'function') reload.then(confirm)
+          else confirm()
         })
       }
 
@@ -753,7 +757,7 @@ class MwbBoundary extends React.Component {
       function openProject(slug) {
         if (slug === '') { setCurrent(null); return }
         try { window.localStorage.setItem('music-hub:last', String(slug)) } catch { /* 忽略 */ }
-        run('get', { slug }, '载入项目').then((result) => {
+        return run('get', { slug }, '载入项目').then((result) => {
           if (result.ok === true) setCurrent({ slug: result.slug, project: result.project, file: result.file })
         })
       }
