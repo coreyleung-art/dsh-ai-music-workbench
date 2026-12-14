@@ -587,8 +587,13 @@ export async function runOperation(ctx, op, payload) {
       score: verdict.ok === true ? verdict.score : null,
       generatedAt: new Date().toISOString(),
       seed: Array.isArray(args.melodySeed) && args.melodySeed.length >= 2
-        ? { notes: args.melodySeed.map(Number).filter((value) => Number.isFinite(value)), sections: args.seedSections === 'vocal' ? 'vocal' : 'first' }
+        ? {
+          notes: args.melodySeed.map(Number).filter((value) => Number.isFinite(value)),
+          durations: Array.isArray(args.melodySeedDur) ? args.melodySeedDur.map(Number).filter((value) => Number.isFinite(value)) : [],
+          sections: args.seedSections === 'vocal' ? 'vocal' : 'first',
+        }
         : null,
+      arrange: { double: args.double === true, harmony: args.harmony === true },
     }
     recordTrace(found.project, {
       stage: 'compose',
@@ -948,6 +953,10 @@ export async function runOperation(ctx, op, payload) {
       const found = requireProject(projectDir, args.slug)
       if (found.error !== undefined) return found.error
       const spec = found.project.plan.spec || {}
+      const storedSeed = found.project.composition !== null && found.project.composition !== undefined && found.project.composition.seed !== null && found.project.composition.seed !== undefined ? found.project.composition.seed : null
+      const storedArrange = found.project.composition !== null && found.project.composition !== undefined && found.project.composition.arrange !== null && found.project.composition.arrange !== undefined ? found.project.composition.arrange : null
+      const storedNotes = storedSeed !== null && Array.isArray(storedSeed.notes) ? storedSeed.notes : []
+      const storedDurations = storedSeed !== null && Array.isArray(storedSeed.durations) ? storedSeed.durations : []
       const composition = compose({
         plan: found.project.plan,
         lyricsText: found.project.lyrics,
@@ -955,8 +964,26 @@ export async function runOperation(ctx, op, payload) {
         dialect: spec.dialectId,
         meter: spec.meter,
         groove: args.groove,
+        melodySeed: storedNotes.length >= 2 ? storedNotes : undefined,
+        melodySeedDur: storedDurations.length === storedNotes.length && storedDurations.length >= 2 ? storedDurations : undefined,
+        seedSections: storedSeed !== null && storedSeed.sections === 'vocal' ? 'vocal' : undefined,
+        double: storedArrange !== null ? storedArrange.double === true : false,
+        harmony: storedArrange !== null ? storedArrange.harmony === true : false,
+        variantSeed: found.project.composition !== null && found.project.composition !== undefined && Number.isFinite(Number(found.project.composition.chosenSeed)) ? Number(found.project.composition.chosenSeed) : args.variantSeed,
       })
       if (composition.ok !== true) return composition
+      // 音色覆盖：项目里存的选择 < 本次传入的选择；未知 id 直接忽略（会退回默认）
+      {
+        const patchArgs = args.patches !== null && typeof args.patches === 'object' ? args.patches : null
+        const storedPatches = found.project.patches !== null && typeof found.project.patches === 'object' ? found.project.patches : null
+        const merged = Object.assign({}, storedPatches || {}, patchArgs || {})
+        const clean = {}
+        for (const [stem, id] of Object.entries(merged)) {
+          if (typeof id === 'string' && id !== '' && getPatch(id) !== null) clean[stem] = id
+        }
+        if (Object.keys(clean).length > 0) composition.patches = Object.assign({}, composition.patches || {}, clean)
+        if (patchArgs !== null && Object.keys(clean).length > 0) found.project.patches = clean
+      }
       const dir = projectRoot(projectDir, found.slug)
       const wantAce = ['ace-step', 'ace', 'acestep'].includes(String(args.engine || '').toLowerCase())
       if (wantAce === true) {
@@ -1090,6 +1117,9 @@ export async function runOperation(ctx, op, payload) {
         integrated: measurement.ok === true ? measurement.loudness.integrated : null,
         engine: String(args.engine || 'synth'),
         take: take === null ? null : take.id,
+        patches: composition.patches || null,
+        double: composition.arrange ? composition.arrange.double === true : null,
+        harmony: composition.arrange ? composition.arrange.harmony === true : null,
       })
       saveProject(projectDir, found.slug, found.project)
       return {
@@ -1767,6 +1797,7 @@ function toolDefinition(ctx) {
         melodySeedDur: { type: 'array', items: { type: 'number' }, description: 'compose：与 melodySeed 等长的每个音时长（秒），用于保留哼唱节奏；省略则按段落等分' },
         double: { type: 'boolean', description: 'compose：副歌旋律加八度叠奏（同轨高八度，音量 0.74）' },
         harmony: { type: 'boolean', description: 'compose：副歌加和声音线（调内三度下行，写进 counter 轨）' },
+        patches: { type: 'object', description: 'mix render：按轨道覆盖音色，例如 {"melody":"lead-modern"}；合法 id 见 patches list' },
         seedSections: { type: 'string', enum: ['first', 'vocal'], description: 'compose：哼唱种子用在哪些段落。first=只第一段歌唱（默认），vocal=每种歌唱段落各一次，重复段落仍做动机发展' },
         search: { type: ['boolean', 'number'], description: 'compose：候选数（true=8，上限 24），按六轴评分选最优' },
         arrange: { type: 'boolean', description: 'compose：是否加段落边界 fill/transition 与密度预算' },

@@ -130,5 +130,8 @@ checks.push(['raw signal toggle exists', html.includes('按原始信号录')])
 checks.push(['chosen device is remembered', code.includes("localStorage.setItem('music-hub:input'")])
 checks.push(['ACE-Step entry rendered', html.includes('ACE-Step 出成品') && html.includes('ACE-Step 真音色')])
 checks.push(['ACE-Step duration picker rendered', html.includes('15 秒') || code.includes("label: '15 秒'")])
+checks.push(['patch picker rendered', code.includes('旋律音色') && code.includes('和弦音色') && code.includes('换音色重渲染')])
+checks.push(['patch list is fetched', code.includes("api('patches', { topic: 'list' })")])
+checks.push(['patch choice is sent to render', code.includes('patches: selectedPatches()')])
 for (const [label, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + label)
 if (!checks.every(([, ok]) => ok)) process.exitCode = 1

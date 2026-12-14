@@ -664,6 +664,11 @@ class MwbBoundary extends React.Component {
       const [aceSec, setAceSec] = useState(30)
       const [tweakDouble, setTweakDouble] = useState(true)
       const [tweakHarmony, setTweakHarmony] = useState(true)
+      const [patchList, setPatchList] = useState([])
+      const [patchChords, setPatchChords] = useState('')
+      const [patchMelody, setPatchMelody] = useState('')
+      const [patchBass, setPatchBass] = useState('')
+      const [patchDrums, setPatchDrums] = useState('')
       const [level, setLevel] = useState(0)
       const [recSecs, setRecSecs] = useState(0)
       const [selectedFile, setSelectedFile] = useState('')
@@ -819,6 +824,12 @@ class MwbBoundary extends React.Component {
       }, [])
 
       useEffect(() => { loadClips() }, [])
+
+      useEffect(() => {
+        api('patches', { topic: 'list' }).then((result) => {
+          if (result && result.ok === true && Array.isArray(result.patches)) setPatchList(result.patches)
+        })
+      }, [])
 
       useEffect(() => {
         try {
@@ -2318,6 +2329,33 @@ class MwbBoundary extends React.Component {
         setCompareSide(side)
       }
 
+      function patchesFor(stem) {
+        const families = { chords: ['pad', 'pluck'], melody: ['lead', 'air', 'pluck'], bass: ['bass'], drums: ['kit'] }[stem] || []
+        return patchList.filter((item) => families.includes(String(item.family)))
+      }
+
+      function selectedPatches() {
+        const result = {}
+        if (patchChords !== '') result.chords = patchChords
+        if (patchMelody !== '') result.melody = patchMelody
+        if (patchBass !== '') result.bass = patchBass
+        if (patchDrums !== '') result.drums = patchDrums
+        return result
+      }
+
+      function renderWithPatches() {
+        if (current === null || busy !== '') return
+        const patches = selectedPatches()
+        if (Object.keys(patches).length === 0) { setNotice('先在「音色」里选至少一个轨道，再点换音色'); return }
+        setError('')
+        run('mix', { slug: current.slug, topic: 'render', keepStems: false, patches }, '换音色重渲染').then((result) => {
+          if (result.ok !== true) return
+          setNotice('已按所选音色重渲染：' + Object.entries(patches).map(([stem, id]) => stem + '→' + id).join(' · ') + '（老片段留在 takes 里）')
+          loadArtifacts()
+          openProject(current.slug)
+        })
+      }
+
       function rerunWithTweaks() {
         if (current === null || busy !== '') return
         const seed = tweakSeed === true && humResult !== null && Array.isArray(humResult.melody)
@@ -2333,6 +2371,7 @@ class MwbBoundary extends React.Component {
           seedSections: seed.length >= 2 && humAllSections === true ? 'vocal' : undefined,
           double: tweakDouble,
           harmony: tweakHarmony,
+          patches: selectedPatches(),
           variantSeed: freshVariantSeed(),
         }, '按微调重作曲').then((result) => {
           if (result.ok !== true) return
@@ -2862,6 +2901,15 @@ class MwbBoundary extends React.Component {
           check(tweakSeed, setTweakSeed, '用当前哼唱作旋律种子'),
           check(tweakDouble, setTweakDouble, '副歌八度叠奏（旋律加高八度层）'),
           check(tweakHarmony, setTweakHarmony, '副歌和声线（调内三度下行，写进对位轨）'),
+          div('mwb-row', { key: 'r2' }, [
+            selectBox(patchChords, setPatchChords, [{ value: '', label: '和弦音色：默认' }].concat(patchesFor('chords').map((item) => ({ value: item.id, label: item.label })))),
+            selectBox(patchMelody, setPatchMelody, [{ value: '', label: '旋律音色：默认' }].concat(patchesFor('melody').map((item) => ({ value: item.id, label: item.label })))),
+          ]),
+          div('mwb-row', { key: 'r3' }, [
+            selectBox(patchBass, setPatchBass, [{ value: '', label: '贝斯音色：默认' }].concat(patchesFor('bass').map((item) => ({ value: item.id, label: item.label })))),
+            selectBox(patchDrums, setPatchDrums, [{ value: '', label: '鼓组音色：默认' }].concat(patchesFor('drums').map((item) => ({ value: item.id, label: item.label })))),
+          ]),
+          button('换音色重渲染', renderWithPatches, { small: true, ghost: true, disabled: busy !== '' }),
           button(busy === '' ? '按这些参数重跑' : busy, rerunWithTweaks, { small: true, primary: true, disabled: busy !== '' }),
         ]),
 

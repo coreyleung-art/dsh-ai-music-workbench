@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 const reactDir = process.env.SEMANTIC_REACT_DIR || 'C:/Users/YOUR_USERNAME/Documents/deepseek-harness/default-workspace/connector-hub'
@@ -15,7 +16,8 @@ const fakeRequire = (name) => { if (name === 'react') return React; throw new Er
 new Function('window', 'require', code)({ __ModuleLoader__: loader, setTimeout, localStorage: undefined }, fakeRequire)
 const internals = captured.factory(fakeRequire).__internals
 
-const ROOT = 'C:/Users/YOUR_USERNAME/.dsh/profiles/desktop'
+// 不要写死用户名（脱敏会改成占位符，这条就是要读真实磁盘的）；用 homedir 拼回来
+const ROOT = join(homedir(), '.dsh', 'profiles', 'desktop').replaceAll('\\', '/')
 const SLUG = '夜路驾车-霓虹与雨-克制的怀旧'
 
 test('客户端把工程文件路径还原成根目录', () => {

@@ -227,6 +227,34 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
     - 新 patch `lead-modern`（saw + 5 段滤波 + delay/reverb 发送），并成为旋律/对位的默认 fallback；
       `lead-flute` 保留。内置 `VOICES.melody` 同步改成 saw lead。
     - 单测同步：patch 数 15→16、fallback 由 `lead-flute` 改为 `lead-modern`。
+31. **A · ACE-Step 真音色进面板**（index.js mix render + client.js 简单模式）：
+    - `mix topic=render engine=ace-step` → `probeAceStep()` → `aceStepGenerate()` → 写 `<项目>/ace.wav`，
+      同时复制成 `mix.wav` 与新的 `takes/take-NN.wav`（engine 记 `ace-step`），trace 记 engine/durationSec/steps/seed/prompt；
+      时长钳在 8–240 秒，默认取歌曲长度（最多 30 秒）。
+    - 面板简单模式加一行：时长下拉（15/30/60 秒）+「ACE-Step 出成品」；因为 CPU 推理 10 秒≈155 秒，按钮提示预计耗时。
+    - 实测（临时工程）：10 秒/4 步 = 155 秒推理，输出 48kHz 立体声、-16.5 LUFS-I、-1 dBTP，
+      `mix.wav` = `ace.wav` = `takes/take-01.wav`（sha1 `e5248a7b9f0b`）。
+    - 边界：ACE 出的是「提示词 + 歌词」的模型歌，**不是**我们那条 MIDI 旋律；要相关就得换回 builtin/后续接旋律条件。
+32. **B · 副歌八度叠奏 + 和声线**（lib/compose.js + client.js 微调卡）：
+    - compose 新参数 `double` / `harmony`；`double` 给 chorus 的每个旋律音加高八度（`layer:'octave'`，velocity×0.74，上限 88），
+      `harmony` 按调内两度下行写进 `counter` 轨（`layer:'harmony'`，velocity×0.68，低于主旋律）；主歌/预副歌不加。
+    - 面板「微调后重跑」两个勾选框，默认勾上；链式生成（`runSongChain`）默认 `double/harmony=true`。
+    - 实测：pop 120 C major，Chorus 旋律 16→32 音（+16 八度层），counter 16 音；verse/pre-chorus 不变；
+      渲染多出 `stems/counter.wav`。
+33. **C · 音色 patch 下拉**（index.js mix render + client.js 微调卡）：
+    - `mix render` 接受 `patches` 对象（按轨覆盖），优先级：项目里存的 < 本次传入；未知 id 过滤掉退回默认；
+      选择存进 `project.patches`，trace 记录生效的 `patches`。
+    - 面板「微调后重跑」加 4 个下拉（和弦/旋律/贝斯/鼓，按 family 过滤：pad/pluck、lead/air/pluck、bass、kit）+「换音色重渲染」；
+      patch 清单从 `patches topic=list` 拉取（16 个）。
+    - 实测（临时工程，传 `{"melody":"pluck-wood","chords":"pad-glass"}`）：`project.patches` 落盘、trace 生效音色为
+      `melody:pluck-wood / chords:pad-glass / bass:bass-finger / counter:lead-modern / drums:kit-tight`。
+34. **关键修复：render 会重新 compose，之前把哼唱种子丢了**：
+    - 现象：`mix topic=render` 内部 `compose()` 只传 plan/lyrics/voice/dialect/meter/groove → **不带 melodySeed**，
+      所以每次重渲染出来的旋律都跟哼唱无关 —— 这就是"完全听不出相关性"的真正根因。
+    - 修复：compose 时把 `seed.durations` 与 `arrange:{double,harmony}` 存进 `project.composition`；
+      render 的 compose 读取 stored seed/durations/sections/double/harmony/chosenSeed 全部带上。
+    - 实测（临时工程「种子复现测试」）：`stems/melody.wav`、`stems/counter.wav`、`mix.wav` 的 sha1 与
+      用存下来的参数 node 重建渲染完全一致（`ff375190c8fe` / `e4ed9f3b37b1` / `9f4c455794c1`）；不带种子渲染 melody 为 `91685957d904`（不同）。
 
 ## 4. 已知丢失、待重建（按优先级）
 
