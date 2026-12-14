@@ -1866,6 +1866,7 @@ class MwbBoundary extends React.Component {
             span('mwb-note', { key: 'hint' }, busy === '' ? '约 15–25 秒' : '正在：' + busy),
           ]),
           chainNote === '' ? null : div('mwb-simple-note is-done', { key: 'done', role: 'status' }, chainNote),
+          notice === '' ? null : div('mwb-simple-note is-done', { key: 'notice', role: 'status' }, notice),
           error === '' ? null : div('mwb-simple-note is-error', { key: 'err', role: 'alert' }, error),
         ]),
         artifacts === null || artifacts.exists !== true
