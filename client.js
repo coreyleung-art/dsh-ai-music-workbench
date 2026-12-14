@@ -685,6 +685,8 @@ class MwbBoundary extends React.Component {
       const [compareA, setCompareA] = useState('')
       const [compareB, setCompareB] = useState('')
       const [compareSide, setCompareSide] = useState('A')
+      const [takePlaying, setTakePlaying] = useState('')
+      const takeAudioRef = useRef(null)
       const [comparePlaying, setComparePlaying] = useState(false)
       const compareRef = useRef(null)
       const compareTimeRef = useRef(0)
@@ -822,6 +824,15 @@ class MwbBoundary extends React.Component {
         }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
+      }, [])
+
+      useEffect(() => {
+        return () => {
+          const audio = takeAudioRef.current
+          if (audio !== null && audio !== undefined) {
+            try { audio.pause() } catch { /* 忽略 */ }
+          }
+        }
       }, [])
 
       useEffect(() => { loadClips() }, [])
@@ -2314,7 +2325,10 @@ class MwbBoundary extends React.Component {
           if (result.ok !== true) return
           setTakes(Array.isArray(result.takes) ? result.takes : [])
           if (payload.takeAction === 'promote') setNotice('已把 ' + String(payload.id) + ' 设为当前：mix.wav 换成它了')
-          if (payload.takeAction === 'remove') setNotice('已删除片段 ' + String(payload.id))
+          if (payload.takeAction === 'remove') {
+            if (takePlaying === String(payload.id)) stopTake()
+            setNotice('已删除片段 ' + String(payload.id))
+          }
           loadArtifacts()
           openProject(current.slug)
         })
@@ -2396,6 +2410,44 @@ class MwbBoundary extends React.Component {
           }
         }
       }, [compareSide, compareA, compareB])
+
+      function stopTake() {
+        const audio = takeAudioRef.current
+        if (audio !== null && audio !== undefined) {
+          try { audio.pause() } catch { /* 忽略 */ }
+          try { audio.currentTime = 0 } catch { /* 忽略 */ }
+        }
+        setTakePlaying('')
+      }
+
+      function toggleTake(take) {
+        if (current === null) return
+        const id = String(take.id)
+        const url = buildAudioUrl(current.slug, projectDirNow(), String(take.audioPath || ''))
+        let audio = takeAudioRef.current
+        if (audio === null || audio === undefined) {
+          audio = new Audio()
+          takeAudioRef.current = audio
+        }
+        if (audio.dataset.src !== url) {
+          audio.pause()
+          audio.dataset.src = url
+          audio.src = url
+          audio.addEventListener('ended', () => setTakePlaying(''))
+        }
+        if (takePlaying === id) {
+          audio.pause()
+          setTakePlaying('')
+          return
+        }
+        try { audio.currentTime = 0 } catch { /* 忽略 */ }
+        const played = audio.play()
+        if (played !== null && played !== undefined && typeof played.then === 'function') {
+          played.then(() => setTakePlaying(id)).catch(() => { setTakePlaying(''); setError('浏览器拦了自动播放，再点一次试听') })
+        } else {
+          setTakePlaying(id)
+        }
+      }
 
       function selectArtifact(name) {
         const file = String(name)
@@ -2779,7 +2831,10 @@ class MwbBoundary extends React.Component {
                 span('mwb-artifact-name', { key: 'n' }, String(file.name) + ' · ' + String(Math.max(1, Math.round(file.bytes / 1024))) + 'KB'),
                 file.mtimeMs === undefined ? null : span('mwb-note', { key: 'mt' }, '生成 ' + stampOf(file.mtimeMs)),
               ]),
-              h('audio', { key: 'a', className: 'mwb-audio is-artifact', controls: true, preload: 'none', src: buildAudioUrl(current.slug, projectDirNow(), String(file.name)), 'aria-label': '试听 ' + String(file.name) }),
+              // 只有当前选中的那一条给播放器；其余 wav 收成一行，右栏才装得下下面的 take 操作
+              mixName === String(file.name)
+                ? h('audio', { key: 'a', className: 'mwb-audio is-artifact', controls: true, preload: 'none', src: buildAudioUrl(current.slug, projectDirNow(), String(file.name)), 'aria-label': '试听 ' + String(file.name) })
+                : null,
             ])),
             ...(Array.isArray(artifacts.files) ? artifacts.files : []).filter((file) => /\.wav$/i.test(file.name) === false).slice(0, 4).map((file) => span('mwb-artifact', { key: 'f-' + file.name }, String(file.name) + ' · ' + String(Math.max(1, Math.round(file.bytes / 1024))) + 'KB')),
           ]),
@@ -2820,26 +2875,25 @@ class MwbBoundary extends React.Component {
         current === null || Array.isArray(current.project.takes) !== true || current.project.takes.length === 0
           ? null
           : div('mwb-trace-card', { key: 'takes' }, [
-            div('mwb-cardtitle', { key: 't' }, '生成的片段 · ' + String(current.project.takes.length)),
+            div('mwb-row', { key: 'hd' }, [
+              span('mwb-cardtitle', { key: 't' }, '生成的片段 · ' + String(current.project.takes.length)),
+              takePlaying === '' ? null : span('mwb-note', { key: 'np', role: 'status' }, '正在放 ' + String(takePlaying)),
+              takePlaying === '' ? null : button('⏹ 停止播放', stopTake, { small: true, danger: true }),
+            ]),
             ...current.project.takes.slice().reverse().map((take) => div('mwb-take-row', { key: String(take.id) }, [
               div('mwb-row', { key: 'hdr' }, [
                 span('mwb-take-id', { key: 'i' }, String(take.id)),
                 span('mwb-note', { key: 'm' }, stampOf(Date.parse(String(take.createdAt || ''))) + (take.loudness && take.loudness.integrated !== undefined ? ' · ' + String(take.loudness.integrated) + ' LUFS' : '') + (take.seed !== null && take.seed !== undefined ? ' · 种子 ' + String(take.seed) : '')),
                 div('mwb-take-ops', { key: 'ops', role: 'group', 'aria-label': String(take.id) + ' 的操作' }, [
+                  button(takePlaying === String(take.id) ? '⏸ 停止' : '▶ 试听', () => toggleTake(take), { small: true, disabled: busy !== '' }),
+                  button(compareA === String(take.id) ? 'A ✓' : '设为 A', () => setCompareA(String(take.id)), { small: true, ghost: true, disabled: busy !== '' }),
                   button(compareA === String(take.id) ? 'A ✓' : '设为 A', () => setCompareA(String(take.id)), { small: true, ghost: true, disabled: busy !== '' }),
                   button(compareB === String(take.id) ? 'B ✓' : '设为 B', () => setCompareB(String(take.id)), { small: true, ghost: true, disabled: busy !== '' }),
                   button('设为当前', () => takeAction({ takeAction: 'promote', id: String(take.id) }, '设为当前'), { small: true, disabled: busy !== '' }),
                   button('删除', () => takeAction({ takeAction: 'remove', id: String(take.id) }, '删除片段'), { small: true, danger: true, disabled: busy !== '' }),
                 ]),
               ]),
-              h('audio', {
-                key: 'a',
-                className: 'mwb-audio is-clip',
-                controls: true,
-                preload: 'none',
-                src: buildAudioUrl(current.slug, projectDirNow(), String(take.audioPath || '')),
-                'aria-label': '试听 ' + String(take.id),
-              }),
+              takePlaying === String(take.id) ? span('mwb-note', { key: 'ps' }, '正在放 ' + String(take.id) + '（再点一次停）') : null,
             ])),
             compareA === '' || compareB === ''
               ? span('mwb-note', { key: 'cmp-hint' }, '把两条片段分别设成 A / B，就能在同一进度上对比：')

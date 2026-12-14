@@ -66,11 +66,31 @@ test('A/B 对比：保留进度切边，行内提供 A/B/设为当前/删除', (
 })
 
 test('take 操作按钮在标题行（播放器上方），右栏自带滚动', () => {
-  const opsAt = code.indexOf('mwb-take-ops')
-  const audioAt = code.indexOf("src: buildAudioUrl(current.slug, projectDirNow(), String(take.audioPath || ''))")
+  const opsAt = code.indexOf("div('mwb-take-ops'")
+  const audioAt = code.indexOf("button(takePlaying === String(take.id)")
   assert.ok(opsAt > 0, '缺 mwb-take-ops 分组')
-  assert.ok(audioAt > 0, '找不到 take 的音频地址')
-  assert.ok(opsAt < audioAt, '操作按钮应在音频播放器之前渲染，播放时才不会被挤走')
+  assert.ok(audioAt > 0, '找不到 take 的自定义试听按钮')
+  assert.ok(opsAt < audioAt, '操作按钮应在试听按钮之前渲染，播放时才不会被挤走')
   assert.equal(code.includes("div('mwb-row', { key: 'ops' }, ["), false, '音频下方不应再有第二份按钮')
   assert.ok(code.includes('.mwb-rail{grid-row:2;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2);align-self:start;max-height:calc(100vh - 96px);overflow-y:auto'), '右栏要能独立滚动')
+})
+
+test('take 行用我们自己的播放器（不依赖浏览器原生 audio 的 ⋮ 菜单）', () => {
+  assert.ok(code.includes('function toggleTake(take)'), '缺 toggleTake')
+  assert.ok(code.includes("button(takePlaying === String(take.id) ? '⏸ 停止' : '▶ 试听'"), '缺自建试听按钮')
+  // take 行不再渲染原生 controls 的 audio（那个 ⋮ 菜单只有浏览器自己的下载/播放）
+  assert.equal(code.includes("className: 'mwb-audio is-clip',\n                controls: true,\n                preload: 'none',\n                src: buildAudioUrl(current.slug, projectDirNow(), String(take.audioPath || ''))"), false, 'take 行里还留着原生 audio controls')
+  // 试听按钮在 ops 组里，和删除同一行
+  const opsAt = code.indexOf("div('mwb-take-ops'")
+  const playAt = code.indexOf("button(takePlaying === String(take.id)", opsAt)
+  assert.ok(opsAt > 0 && playAt > opsAt, '试听按钮应在 take 标题行的操作组里')
+})
+
+test('删除正在播的片段会立刻停声音；并有固定在卡片标题的停止按钮', () => {
+  assert.ok(code.includes('function stopTake()'), '缺 stopTake')
+  assert.ok(code.includes('if (takePlaying === String(payload.id)) stopTake()'), '删除时没停正在播的 take')
+  assert.ok(code.includes("button('⏹ 停止播放', stopTake"), '缺固定停止按钮')
+  assert.ok(code.includes("正在放 ' + String(takePlaying)"), '缺“正在放”状态提示')
+  // 卸载时清理：避免关面板后声音继续
+  assert.ok(code.includes('try { audio.pause() } catch { /* 忽略 */ }'), '缺卸载停播')
 })
