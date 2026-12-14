@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
   '.mwb-recent{display:flex;flex-direction:column;gap:4px;margin:6px 0}',
   '.mwb-recent-item{appearance:none;border:1px solid var(--mwb-line);background:var(--mwb-panel-2);color:var(--mwb-ink);font:inherit;font-size:12px;padding:6px 8px;border-radius:8px;text-align:left;cursor:pointer}',
   '.mwb-recent-item:hover{border-color:var(--mwb-accent)}',
-  ':root{--mwb-accent:var(--dsw-alias-brand-primary,#e0a44a);--mwb-ink:var(--dsw-alias-label-primary,#f2efe9);--mwb-ink-2:var(--dsw-alias-label-secondary,#a8a49c);--mwb-line:var(--dsw-alias-border-l1,#2e2b27);--mwb-panel:var(--dsw-alias-bg-layer-1,#171614);--mwb-panel-2:var(--dsw-alias-bg-layer-2,#1e1c19);--mwb-radius:10px;--mwb-gap:12px}',
+  ':root{--mwb-accent:var(--dsw-alias-brand-primary,#e0a44a);--mwb-ink:var(--dsw-alias-label-primary,#f2efe9);--mwb-ink-2:var(--dsw-alias-label-secondary,#a8a49c);--mwb-line:var(--dsw-alias-border-l1,#2e2b27);--mwb-panel:var(--dsw-alias-bg-layer-1,#171614);--mwb-panel-2:var(--dsw-alias-bg-layer-2,#1e1c19);--mwb-panel-3:var(--dsw-alias-bg-layer-3,#242019);--mwb-accent-weak:var(--dsw-alias-border-brand,#8a6a33);--mwb-shadow-fab:0 6px 20px #00000061,0 1px 0 #ffffff0a inset;--mwb-shadow-fab-active:0 2px 8px #0000006b;--mwb-radius:10px;--mwb-gap:12px}',
   '.mwb-root{display:grid;grid-template-columns:auto minmax(0,1fr) clamp(200px,15vw,300px);grid-template-rows:auto minmax(0,1fr) auto;gap:var(--mwb-gap);padding:12px 16px 16px;background:var(--mwb-panel);color:var(--mwb-ink);min-height:100%;width:100%;max-width:none;box-sizing:border-box}',
   '@media (min-width:1800px){.mwb-root{grid-template-columns:auto minmax(0,1fr) clamp(260px,16vw,340px);gap:14px}}',
   '.mwb-transport{grid-column:1/-1;display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:linear-gradient(180deg,var(--mwb-panel-2),var(--mwb-panel))}',
@@ -69,6 +69,16 @@ window.__ModuleLoader__.load({
   '.mwb-player-time{font-size:12px;font-variant-numeric:tabular-nums;color:var(--mwb-ink)}',
   '.mwb-player-name{font-size:12px;color:var(--mwb-ink-2)}',
   '.mwb-player-loop{font-size:11px;color:var(--mwb-accent);border:1px solid var(--mwb-accent);border-radius:999px;padding:1px 8px;margin-left:auto}',
+  '.mwb-mode-fab{position:fixed;right:16px;bottom:16px;z-index:40;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--mwb-line);background:var(--mwb-panel-2);color:var(--mwb-ink);font-size:12px;line-height:1;cursor:pointer;box-shadow:var(--mwb-shadow-fab);backdrop-filter:blur(10px);transition:transform 120ms ease,background 120ms ease,border-color 120ms ease,box-shadow 120ms ease}',
+  '.mwb-root:not(.is-simple) .mwb-mode-fab{bottom:172px}',
+  '.mwb-mode-fab:hover{background:var(--mwb-panel-3);border-color:var(--mwb-accent-weak);transform:translateY(-1px)}',
+  '.mwb-mode-fab:active{transform:translateY(0);box-shadow:var(--mwb-shadow-fab-active)}',
+  '.mwb-mode-fab:focus-visible{outline:2px solid var(--mwb-accent);outline-offset:2px}',
+  '.mwb-mode-fab[aria-pressed="true"]{border-color:var(--mwb-accent);color:var(--mwb-ink)}',
+  '.mwb-mode-fab:disabled{opacity:.55;cursor:not-allowed}',
+  '.mwb-mode-fab-ico{font-size:12px;color:var(--mwb-accent)}',
+  '.mwb-mode-fab-arrow{font-size:12px;color:var(--mwb-ink-2);opacity:.8}',
+  '.mwb-mode-fab-txt{letter-spacing:.02em}',
   '.mwb-pre{white-space:pre-wrap;font-size:11px;line-height:1.6;color:var(--mwb-ink-2);background:var(--mwb-panel);border:1px solid var(--mwb-line);border-radius:8px;padding:8px;margin:6px 0 0;max-height:180px;overflow:auto}',
   '.mwb-popover .mwb-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}',
   '.mwb-transport-name{font-size:13px;font-weight:600;letter-spacing:.01em}',
@@ -173,8 +183,9 @@ window.__ModuleLoader__.load({
       })
     }
 
-    function areaBox(value, onChange, placeholder, rows) {
+    function areaBox(value, onChange, placeholder, rows, keyName) {
       return h('textarea', {
+        key: keyName || 'area',
         className: 'mwb-textarea',
         value: value === undefined || value === null ? '' : String(value),
         placeholder: placeholder || '',
@@ -676,6 +687,20 @@ class MwbBoundary extends React.Component {
       useEffect(() => {
         try { window.localStorage.setItem('music-hub:simple', simpleMode === true ? '1' : '0') } catch { /* 忽略 */ }
       }, [simpleMode])
+
+      useEffect(() => {
+        function onKey(event) {
+          if (event === null || event === undefined) return
+          const tag = String((event.target && event.target.tagName) || '').toLowerCase()
+          if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+          if (event.metaKey === true || event.ctrlKey === true || event.altKey === true) return
+          if (String(event.key || '').toLowerCase() !== 'm') return
+          event.preventDefault()
+          setSimpleMode((value) => value !== true)
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [])
 
       useEffect(() => {
         fetch('/music-hub/clips?limit=6&kind=hum')
@@ -1220,6 +1245,25 @@ class MwbBoundary extends React.Component {
         }, [h('option', { key: '', value: '' }, projects.length === 0 ? '还没有项目' : '选择项目…')].concat(projects.map((entry) => h('option', { key: entry.slug, value: entry.slug }, entry.title + ' · ' + entry.genre + ' · ' + (entry.duration || '—') + 's'))))
       }
 
+      const nextModeName = simpleMode === true ? '专业模式' : '简单模式'
+      const modeFab = h(
+        'button',
+        {
+          key: 'mode-fab',
+          type: 'button',
+          className: 'mwb-mode-fab',
+          'aria-pressed': simpleMode !== true,
+          'aria-label': '模式切换：当前' + (simpleMode === true ? '简单模式' : '专业模式') + '，点击切到' + nextModeName,
+          title: '切到' + nextModeName + '（快捷键 M）',
+          onClick: () => setSimpleMode(simpleMode !== true),
+        },
+        [
+          h('span', { key: 'ico', className: 'mwb-mode-fab-ico', 'aria-hidden': 'true' }, simpleMode === true ? '◧' : '◫'),
+          h('span', { key: 'txt', className: 'mwb-mode-fab-txt' }, simpleMode === true ? '简单模式' : '专业模式'),
+          h('span', { key: 'arrow', className: 'mwb-mode-fab-arrow', 'aria-hidden': 'true' }, '⇄'),
+        ],
+      )
+
       const header = div('mwb-head', { key: 'head' }, [
         div('', { key: 'l' }, [
           div('mwb-title', { key: 't' }, 'AI 音乐制作工作台'),
@@ -1227,7 +1271,6 @@ class MwbBoundary extends React.Component {
         ]),
         div('mwb-row', { key: 'r' }, [
           current !== null ? span('mwb-badge', { key: 'slug' }, '`' + current.slug + '`') : span('mwb-status', { key: 'none' }, '未载入项目'),
-          button(simpleMode === true ? '专业模式' : '简单模式', () => setSimpleMode(simpleMode !== true), { small: true, ghost: true }),
           statusLine,
         ]),
       ])
@@ -1286,7 +1329,7 @@ class MwbBoundary extends React.Component {
             field('音乐方言', selectBox(dialectId, setDialectId, [{ value: '', label: '不用方言' }].concat(dialectOptions))),
             field('语言', selectBox(language, setLanguage, [{ value: 'en', label: 'English' }, { value: 'zh', label: '中文' }, { value: 'ja', label: '日本語' }])),
           ]),
-          field('创作 brief', areaBox(brief, setBrief, '画面、情绪、参考场景', 3)),
+          field('创作 brief', areaBox(brief, setBrief, '画面、情绪、参考场景', 3, 'brief')),
           div('mwb-grid', { key: 'grid2' }, [
             field('BPM', inputBox(bpm, setBpm, '留空用曲风默认值', { inputMode: 'numeric' })),
             field('调式', inputBox(keyName, setKeyName, '留空用曲风默认调')),
@@ -2302,7 +2345,7 @@ class MwbBoundary extends React.Component {
         div('mwb-simple-hero', { key: 'hero' }, [
           div('mwb-simple-title', { key: 't' }, '用一句话做一首歌'),
           div('mwb-simple-sub', { key: 's' }, '写下你想要的感觉，一次跑完蓝图 → 作曲 → 渲染，产出可播放的 mix.wav。'),
-          areaBox(simpleDraft, setSimpleDraft, '例如：夜路驾车，霓虹与雨，克制的怀旧，女声，108 BPM', 3),
+          areaBox(simpleDraft, setSimpleDraft, '例如：夜路驾车，霓虹与雨，克制的怀旧，女声，108 BPM', 3, 'simple-draft'),
           div('mwb-simple-row', { key: 'r' }, [
             button(busy === '' ? '生成一首歌' : busy, runSimple, { primary: true, disabled: busy !== '' }),
             span('mwb-note', { key: 'hint' }, busy === '' ? '约 15–25 秒' : '正在：' + busy),
@@ -2347,12 +2390,16 @@ class MwbBoundary extends React.Component {
           ]),
       ])
 
-      return div(simpleMode === true ? 'mwb-root is-simple' : 'mwb-root', {}, [
+      const rootClass = 'mwb-root'
+        + (simpleMode === true ? ' is-simple' : '')
+        + (playerBar === null || simpleMode === true ? '' : ' has-player')
+      return div(rootClass, {}, [
         h('style', { key: 'style', dangerouslySetInnerHTML: { __html: CSS_TEXT } }),
         transport,
         projectMenu === true && simpleMode !== true
           ? div('mwb-popover', { key: 'projpop', id: 'mwb-project-menu' }, [toolbar])
           : null,
+        modeFab,
         simpleMode === true ? null : nav,
         div('main', { key: 'main', className: 'mwb-main' }, [
           header,

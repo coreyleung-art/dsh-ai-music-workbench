@@ -1,37 +1,37 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-09T17:20:07.438Z",
+  "updatedAt": "2026-12-14T06:41:02.551Z",
   "brief": {
-    "goal": "借鉴 Suno（左导航/中创作/右产物 + 一个大输入框）与 Udio（常驻播放器）、BandLab/DAW 心智（走带/轨道）、ACE-Step-DAW 的空态设计（中心引导 + 三张行动卡），把面板重做成\"知道下一步该做什么\"的产品界面：四步流程条、创作大输入、空态三卡、常驻播放条。",
-    "user": "做音乐的人：熟悉 DAW 与 Suno/Udio 的心智模型，空白面板会让他们不知道从哪开始。",
-    "constraints": "只能改 client.js；沿用 --dsw-* 与 --mwb-* 令牌；9 个功能面板保留；必须过 design_validate 与面板冒烟。",
-    "visualTarget": true,
-    "updatedAt": "2026-12-09T17:17:01.591Z"
+    "goal": "把「简单模式 / 专业模式」切换做成常驻控件，放在四角之一，视觉上要好看且不抢内容",
+    "user": "音乐工作台使用者：多数时间在简单模式写一句话做歌，需要随时深挖专业模式；面板内已有底部播放条与右侧产物栏",
+    "constraints": "桌面 Web 面板（DSH 插件 iframe），深色主题，已建立 --mwb-* 语义令牌层；不能遮挡走带/产物栏/时间轴/播放条；触控 44px 例外已记录（桌面鼠标键盘为主）",
+    "visualTarget": false,
+    "updatedAt": "2026-12-14T06:37:28.203Z"
   },
   "directions": [
     {
-      "id": "studio-console",
-      "title": "Direction 1",
-      "positioning": "用户结果：一眼能看到「这首歌多长、什么调、几段、几轨」；表单退到二级。",
+      "id": "direction-1",
+      "title": "右下悬浮胶囊（推荐）",
+      "positioning": "右下角悬浮胶囊：常驻、可发现、远离顶部按钮群与内容",
       "visual": "",
       "result": "",
-      "notDoing": ""
+      "notDoing": "不做自动隐藏、不做长按菜单、不加第三个模式"
     },
     {
-      "id": "neon-daw",
-      "title": "Direction 2",
-      "positioning": "用户结果：极强的“电子/合成器”氛围，适合 synthwave/trap 用户。",
+      "id": "direction-2",
+      "title": "右上图标钮",
+      "positioning": "右上角图标钮：省空间，和顶部控件对齐",
       "visual": "",
       "result": "",
-      "notDoing": ""
+      "notDoing": "不写字、不显示当前模式名"
     },
     {
-      "id": "paper-score",
-      "title": "Direction 3",
-      "positioning": "用户结果：安静、作者感，适合钢琴叙事/民谣/古典用户。",
+      "id": "direction-3",
+      "title": "左下竖标签",
+      "positioning": "左下竖向标签：像 DAW 的 PRO 徽标，个性强",
       "visual": "",
       "result": "",
-      "notDoing": ""
+      "notDoing": "不做悬浮、不做图标"
     }
   ],
   "selectedDirection": 0,
@@ -39,59 +39,49 @@
     "verdict": "pass",
     "checks": [
       {
-        "id": "brief-first",
+        "id": "automated.design_validate",
         "status": "pass",
-        "note": "蓝图面板默认只剩「一句话 + 生成按钮 + 6 个快捷风格」，原字段网格收进「高级设置」开关"
+        "note": "PASS 100/100，0 error 0 warning"
       },
       {
-        "id": "real-audio",
+        "id": "manual.states",
         "status": "pass",
-        "note": "/music-hub/audio 返回 200 audio/wav 26.4MB，Range 请求返回 206 content-range: bytes 0-1023/26405768"
+        "note": "default/hover/active/focus-visible/disabled/aria-pressed 齐全"
       },
       {
-        "id": "player",
+        "id": "manual.color-only",
         "status": "pass",
-        "note": "底部播放条改为原生 <audio controls> 指向流式接口，不再用假进度条"
+        "note": "选中态改图标与文案，不只改颜色"
       },
       {
-        "id": "typography",
+        "id": "manual.overlap",
         "status": "pass",
-        "note": "全部字号 ≥ 12px，brief 输入 14px"
+        "note": "专业模式 bottom 172px 避开时间轴与播放条；简单模式 16px 贴角"
       },
       {
-        "id": "spacing",
+        "id": "manual.content",
         "status": "pass",
-        "note": "间距对齐 4px 网格"
+        "note": "title 写明切到哪个模式与快捷键 M"
       },
       {
-        "id": "a11y",
+        "id": "manual.touch-target",
         "status": "pass",
-        "note": "label htmlFor 关联 brief；audio 有 aria-label；行动卡/导航均为 button"
-      },
-      {
-        "id": "smoke",
-        "status": "pass",
-        "note": "面板冒烟 17/17；插件重载 reloadedCode:true"
-      },
-      {
-        "id": "screenshot",
-        "status": "pass",
-        "note": "design_evidence 两次尝试均返回「浏览器没有生成截图」——视觉截图证据缺失，已在 qa-evidence 中标注"
+        "note": "36px 高，沿用已记录的桌面面板例外"
       }
     ],
     "evidence": [
-      ".design-hub/gate/qa-evidence.md",
-      ".design-hub/gate/directions.svg"
+      "C:\\Users\\LENOVO\\.dsh\\profiles\\desktop\\merchant-browser-wall\\desktop-captures\\screen-1797230390411.png",
+      "C:\\Users\\LENOVO\\.dsh\\profiles\\desktop\\merchant-browser-wall\\desktop-captures\\screen-1797230453083.png"
     ],
     "invalidEvidence": [],
-    "summary": "三件均落地：蓝图改为一句话+折叠高级；播放条接真实音频（流式接口 200/Range 206）；截图仍失败（已记为缺口）。冒烟 17/17，重载成功。",
-    "at": "2026-12-09T17:20:07.438Z"
+    "summary": "右下角常驻胶囊：validate 100/100，冒烟 38 项，两模式截图无遮挡",
+    "at": "2026-12-14T06:41:02.551Z"
   },
   "directionsBoard": {
     "path": "C:\\Users\\LENOVO\\Documents\\deepseek-harness\\default-workspace\\ai-music-workbench\\.design-hub\\gate\\directions.svg",
     "relativePath": ".design-hub\\gate\\directions.svg",
     "width": 1440,
     "height": 900,
-    "generatedAt": "2026-12-09T17:17:01.593Z"
+    "generatedAt": "2026-12-14T06:37:51.565Z"
   }
 }

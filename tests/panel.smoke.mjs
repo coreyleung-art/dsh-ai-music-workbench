@@ -103,5 +103,15 @@ checks.push(['score preview has alt text', /<img[^>]*alt="[^"]+"/.test(imgMarkup
 checks.push(['score preview is null without data', typeof scoreImage !== 'function' || scoreImage(null) === null])
 // The 会话 tab must expose the guided intake entry points.
 checks.push(['intake panel renders (pro mode)', htmlPro.includes('mwb-panel-intake') || htmlPro.includes('创作会话')])
+// 常驻模式切换胶囊：两种模式都要在，且头部不再重复一个模式按钮
+checks.push(['mode fab present (simple)', html.includes('mwb-mode-fab')])
+checks.push(['mode fab present (pro)', htmlPro.includes('mwb-mode-fab')])
+const fabMarkup = (html.match(/<button[^>]*class="mwb-mode-fab"[^>]*>/) || [''])[0]
+const fabMarkupPro = (htmlPro.match(/<button[^>]*class="mwb-mode-fab"[^>]*>/) || [''])[0]
+checks.push(['mode fab is a button with accessible name', fabMarkup.includes('aria-label="模式切换：当前简单模式') && fabMarkup.includes('aria-pressed="false"') && fabMarkupPro.includes('aria-label="模式切换：当前专业模式') && fabMarkupPro.includes('aria-pressed="true"')])
+checks.push(['mode fab says what you get next', html.includes('简单模式') && htmlPro.includes('专业模式')])
+checks.push(['mode toggle not duplicated in header', (html.match(/class="mwb-mode-fab"/g) || []).length === 1 && (htmlPro.match(/class="mwb-mode-fab"/g) || []).length === 1])
+checks.push(['mode fab has hover/focus states in css', html.includes('.mwb-mode-fab:focus-visible') && html.includes('.mwb-mode-fab:hover')])
+checks.push(['mode fab clears timeline + player bar (pro mode)', html.includes('.mwb-root:not(.is-simple) .mwb-mode-fab{bottom:172px}')])
 for (const [label, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + label)
 if (!checks.every(([, ok]) => ok)) process.exitCode = 1

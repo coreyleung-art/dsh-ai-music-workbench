@@ -142,6 +142,14 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
     面板上对应「副歌也跟随哼唱」勾选框；`tests/melody-seed.test.mjs` 覆盖两种范围。
 20. **节拍器输入防抖**：循环小节是输入框，effect 里用 350ms `setTimeout` 后再建 `Audio`，
     避免每敲一个字符重启一次音频（会听见"咔"）；清理函数会 `clearTimeout` + `pause` + 清 `src`。
+21. **模式切换是常驻胶囊，不是头部内联按钮**（`.mwb-mode-fab`）：
+    - `position:fixed; right:16px; bottom:16px`，专业模式 `bottom:172px`（避开 时间轴 84px + 播放条 56px + gap）；
+    - 结构与语义：`<button aria-pressed aria-label="模式切换：当前X模式，点击切到Y模式">` + 图标（◧/◫）+ 模式名 + ⇄；
+    - 状态：hover 抬 1px、active 落回、`:focus-visible` 2px 强调色环、`[aria-pressed="true"]` 边框转强调色、`:disabled`；
+    - 令牌：只用 `--mwb-panel-2 / -3 / --mwb-line / --mwb-ink / --mwb-ink-2 / --mwb-accent / --mwb-accent-weak / --mwb-shadow-fab(-active)`；
+      **新增令牌必须先在 `:root` 块定义**，不要在组件里写 rgba/hex（design_validate 会报 color.hardcoded）；
+    - 快捷键 `M` 切换，输入框/文本域/下拉内不触发；
+    - 冒烟断言 7 条：两模式都有、可访问名称、文案、无重复、hover/focus 存在、避让时间轴。
 
 ## 4. 已知丢失、待重建（按优先级）
 

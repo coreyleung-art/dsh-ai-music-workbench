@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "",
-  "updatedAt": "2026-12-09T17:17:15.770Z",
+  "updatedAt": "2026-12-14T06:41:04.630Z",
   "systemId": "dsh-plugin-panel",
   "brand": {
     "primary": "",
@@ -30,6 +30,12 @@
       "at": "2026-12-09T17:17:15.770Z",
       "title": "UX 重设计：流程条 + 空态三卡 + 常驻播放条",
       "summary": "按 Suno 三区 + Udio 常驻播放器 + ACE-Step-DAW 空态三卡做 UX 重设计：四步流程条（方向/作曲/词与人声/母带交付）、空态三卡（新歌/哼唱导入/模板）、底部常驻播放条；新增 --mwb-* 语义令牌层（来自 design_bridge 的 antd 契约）。",
+      "systemId": "dsh-plugin-panel"
+    },
+    {
+      "at": "2026-12-14T06:41:04.630Z",
+      "title": "模式切换常驻控件：右下角悬浮胶囊",
+      "summary": "从版本头部的内联按钮改为 position:fixed 右下角胶囊（right/bottom 16，专业模式抬到 172 避开时间轴+播放条）：图标 ◧/◫ 指示当前模式、文案写当前模式、箭头 ⇄ 表示可切；补齐 --mwb-panel-3 / --mwb-accent-weak / 两档阴影令牌；快捷键 M（输入框内不触发）。被拒方向：右上图标钮（与「工程 ▾」争视觉、需记图标）、左下竖标签（易被时间轴遮挡）。",
       "systemId": "dsh-plugin-panel"
     }
   ],
