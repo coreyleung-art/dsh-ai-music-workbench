@@ -54,3 +54,9 @@ test('渲染会多出 counter 分轨（和声线单独成轨）', () => {
   assert.ok(rendered.stems.some((stem) => stem.id === 'counter'), '应有 counter stem')
   assert.ok(readdirSync(join(dir, 'stems')).includes('counter.wav'))
 })
+
+test('结构里没有歌唱段时，哼唱种子会明确警告“没有落点”', () => {
+  const instrumentalOnly = buildPlan({ title: 'NoVocal', genre: 'pop', bpm: 120, key: 'C major', structure: [{ kind: 'outro', bars: 8 }] })
+  const result = compose({ plan: instrumentalOnly, melodySeed: [60, 62, 64, 67], variantSeed: 1 })
+  assert.ok(result.warnings.some((warning) => warning.ruleId === 'compose/melody-seed-unused'), '没有警告种子没落点')
+})

@@ -2480,12 +2480,27 @@ class MwbBoundary extends React.Component {
         })
       }
 
-      function composeFromHum() {
+      async function composeFromHum() {
         if (humResult === null || current === null || busy !== '') return
         const melody = Array.isArray(humResult.melody) ? humResult.melody : []
         const seed = melody.map((note) => Number(note && note.midi)).filter((value) => Number.isFinite(value))
         if (seed.length < 2) { setError('哼唱只识别到 ' + String(seed.length) + ' 个音，太短了'); return }
         setError('')
+        const sectionsNow = current.project && current.project.plan && Array.isArray(current.project.plan.sections) ? current.project.plan.sections : []
+        if (sectionsNow.some((section) => section !== null && section !== undefined && section.instrumental !== true) !== true) {
+          const specNow = current.project.plan && current.project.plan.spec ? current.project.plan.spec : {}
+          setNotice('当前结构里没有歌唱段（只有器乐），哼唱种子没有落点——先重排默认结构')
+          const replanned = await run('plan', {
+            slug: current.slug,
+            title: specNow.title,
+            brief: specNow.brief,
+            genre: specNow.genreId,
+            bpm: specNow.bpm,
+            key: specNow.key,
+            dialect: specNow.dialectId === undefined || specNow.dialectId === null ? undefined : specNow.dialectId,
+          }, '恢复默认结构')
+          if (replanned.ok !== true) return
+        }
         run('compose', { slug: current.slug, melodySeed: seed, melodySeedDur: humResult !== null && Array.isArray(humResult.melodyDur) ? humResult.melodyDur : undefined, seedSections: humAllSections === true ? 'vocal' : 'first', double: tweakDouble, harmony: tweakHarmony, variantSeed: freshVariantSeed() }, '照哼唱作曲').then((result) => {
           if (result.ok !== true) return
           setNotice('主歌旋律已按哼唱重写：' + String(seed.length) + ' 个音')
@@ -2838,6 +2853,8 @@ class MwbBoundary extends React.Component {
         ? artifacts.files.filter((file) => /\.wav$/i.test(String(file && file.name))).map((file) => String(file.name))
         : []
       const mixName = selectedFile !== '' && wavNames.includes(selectedFile) ? selectedFile : (wavNames.length > 0 ? wavNames[0] : '')
+      const planSections = current !== null && current.project && current.project.plan && Array.isArray(current.project.plan.sections) ? current.project.plan.sections : []
+      const planHasVocal = planSections.some((section) => section !== null && section !== undefined && section.instrumental !== true)
 
       const rail = div('aside', { key: 'rail', className: 'mwb-rail', 'aria-label': '产物与轨道' }, [
         div('mwb-rail-title', { key: 'pt' }, '产物'),
@@ -3132,7 +3149,7 @@ class MwbBoundary extends React.Component {
           div('mwb-simple-row', { key: 'inst' }, [
             span('mwb-note', { key: 'l' }, '这条旋律由谁演奏：'),
             selectBox(humPatch, pickHumPatch, [{ value: '', label: '乐器：默认（现代锯齿主音）' }].concat(humPatches().map((item) => ({ value: String(item.id), label: String(item.labelZh || item.label) })))),
-            span('mwb-note', { key: 'cur' }, '当前：' + humPatchLabel()),
+            span('mwb-note', { key: 'cur' }, '当前：' + humPatchLabel() + '（换乐器只换音色；旋律由你的哼唱种子决定，不会随乐器变）'),
           ]),
           div('mwb-simple-row', { key: 'ace' }, [
             span('mwb-note', { key: 'l' }, 'ACE-Step 真音色（CPU 推理，10 秒约 2–3 分钟）：'),
@@ -3143,6 +3160,15 @@ class MwbBoundary extends React.Component {
             ]),
             button('ACE-Step 出成品', renderAce, { small: true, disabled: busy !== '' }),
           ]),
+          current !== null && planHasVocal !== true
+            ? div('mwb-simple-note is-error', { key: 'no-vocal', role: 'alert' }, [
+              span('', { key: 't' }, '当前结构里没有歌唱段（只有器乐）——你哼的旋律不会被写进歌里。'),
+              button('恢复默认结构', () => {
+                const specNow = current.project.plan && current.project.plan.spec ? current.project.plan.spec : {}
+                run('plan', { slug: current.slug, title: specNow.title, brief: specNow.brief, genre: specNow.genreId, bpm: specNow.bpm, key: specNow.key, dialect: specNow.dialectId === undefined || specNow.dialectId === null ? undefined : specNow.dialectId }, '恢复默认结构').then((result) => { if (result.ok === true) { setNotice('已恢复默认结构（含 Verse / Chorus）；再点「照哼唱作曲」就会把哼唱写进去'); openProject(current.slug) } })
+              }, { small: true }),
+            ])
+            : null,
           inputPanel(),
           clipLibrary(),
           chainNote === '' ? null : div('mwb-simple-note is-done', { key: 'done', role: 'status' }, chainNote),
