@@ -133,5 +133,7 @@ checks.push(['ACE-Step duration picker rendered', html.includes('15 秒') || cod
 checks.push(['patch picker rendered', code.includes('旋律音色') && code.includes('和弦音色') && code.includes('换音色重渲染')])
 checks.push(['patch list is fetched', code.includes("api('patches', { topic: 'list' })")])
 checks.push(['patch choice is sent to render', code.includes('patches: selectedPatches()')])
+checks.push(['take ops live in the header above the player (delete stays visible)', code.includes('mwb-take-ops') && code.indexOf('mwb-take-ops') < code.indexOf("src: buildAudioUrl(current.slug, projectDirNow(), String(take.audioPath || ''))")])
+checks.push(['rail scrolls on its own', code.includes('max-height:calc(100vh - 96px);overflow-y:auto')])
 for (const [label, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + label)
 if (!checks.every(([, ok]) => ok)) process.exitCode = 1

@@ -64,3 +64,13 @@ test('A/B 对比：保留进度切边，行内提供 A/B/设为当前/删除', (
   assert.ok(code.includes("takeAction: 'promote'"), '没有调 promote')
   assert.ok(code.includes("takeAction: 'remove'"), '没有调 remove')
 })
+
+test('take 操作按钮在标题行（播放器上方），右栏自带滚动', () => {
+  const opsAt = code.indexOf('mwb-take-ops')
+  const audioAt = code.indexOf("src: buildAudioUrl(current.slug, projectDirNow(), String(take.audioPath || ''))")
+  assert.ok(opsAt > 0, '缺 mwb-take-ops 分组')
+  assert.ok(audioAt > 0, '找不到 take 的音频地址')
+  assert.ok(opsAt < audioAt, '操作按钮应在音频播放器之前渲染，播放时才不会被挤走')
+  assert.equal(code.includes("div('mwb-row', { key: 'ops' }, ["), false, '音频下方不应再有第二份按钮')
+  assert.ok(code.includes('.mwb-rail{grid-row:2;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2);align-self:start;max-height:calc(100vh - 96px);overflow-y:auto'), '右栏要能独立滚动')
+})

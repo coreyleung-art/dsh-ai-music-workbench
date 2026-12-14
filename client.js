@@ -80,7 +80,8 @@ window.__ModuleLoader__.load({
   '.mwb-mode-fab-arrow{font-size:12px;color:var(--mwb-ink-2);opacity:.8}',
   '.mwb-mode-fab-txt{letter-spacing:.02em}',
   '.mwb-compare{display:flex;flex-direction:column;gap:8px;padding:8px;border:1px dashed var(--mwb-accent);border-radius:10px}',
-  '.mwb-take-row{display:flex;flex-direction:column;gap:4px;padding:4px 0}',
+  '.mwb-take-row{display:flex;flex-direction:column;gap:4px;padding:4px 0;border-top:1px solid var(--mwb-line)}',
+  '.mwb-take-ops{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}',
   '.mwb-take-id{font-size:12px;font-family:ui-monospace,monospace;color:var(--mwb-accent)}',
   '.mwb-trace-card{display:flex;flex-direction:column;gap:8px;border:1px solid var(--mwb-line);border-radius:10px;padding:12px;background:var(--mwb-panel)}',
   '.mwb-trace-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}',
@@ -137,7 +138,7 @@ window.__ModuleLoader__.load({
   '.mwb-navdot{width:6px;height:6px;border-radius:50%;background:var(--mwb-ink-2);flex:0 0 auto}',
   '.mwb-navitem[aria-selected=\"true\"] .mwb-navdot{background:var(--mwb-accent)}',
   '.mwb-main{grid-row:2;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:auto;padding-right:4px}',
-  '.mwb-rail{grid-row:2;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2);align-self:start}',
+  '.mwb-rail{grid-row:2;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--mwb-line);border-radius:var(--mwb-radius);background:var(--mwb-panel-2);align-self:start;max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain}',
   '.mwb-rail-title{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mwb-ink-2)}',
   '.mwb-track{display:flex;flex-direction:column;gap:4px}',
   '.mwb-track-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--mwb-ink)}',
@@ -2824,6 +2825,12 @@ class MwbBoundary extends React.Component {
               div('mwb-row', { key: 'hdr' }, [
                 span('mwb-take-id', { key: 'i' }, String(take.id)),
                 span('mwb-note', { key: 'm' }, stampOf(Date.parse(String(take.createdAt || ''))) + (take.loudness && take.loudness.integrated !== undefined ? ' · ' + String(take.loudness.integrated) + ' LUFS' : '') + (take.seed !== null && take.seed !== undefined ? ' · 种子 ' + String(take.seed) : '')),
+                div('mwb-take-ops', { key: 'ops', role: 'group', 'aria-label': String(take.id) + ' 的操作' }, [
+                  button(compareA === String(take.id) ? 'A ✓' : '设为 A', () => setCompareA(String(take.id)), { small: true, ghost: true, disabled: busy !== '' }),
+                  button(compareB === String(take.id) ? 'B ✓' : '设为 B', () => setCompareB(String(take.id)), { small: true, ghost: true, disabled: busy !== '' }),
+                  button('设为当前', () => takeAction({ takeAction: 'promote', id: String(take.id) }, '设为当前'), { small: true, disabled: busy !== '' }),
+                  button('删除', () => takeAction({ takeAction: 'remove', id: String(take.id) }, '删除片段'), { small: true, danger: true, disabled: busy !== '' }),
+                ]),
               ]),
               h('audio', {
                 key: 'a',
@@ -2833,12 +2840,6 @@ class MwbBoundary extends React.Component {
                 src: buildAudioUrl(current.slug, projectDirNow(), String(take.audioPath || '')),
                 'aria-label': '试听 ' + String(take.id),
               }),
-              div('mwb-row', { key: 'ops' }, [
-                button(compareA === String(take.id) ? 'A ✓' : '设为 A', () => setCompareA(String(take.id)), { small: true, ghost: true, disabled: busy !== '' }),
-                button(compareB === String(take.id) ? 'B ✓' : '设为 B', () => setCompareB(String(take.id)), { small: true, ghost: true, disabled: busy !== '' }),
-                button('设为当前', () => takeAction({ takeAction: 'promote', id: String(take.id) }, '设为当前'), { small: true, disabled: busy !== '' }),
-                button('删除', () => takeAction({ takeAction: 'remove', id: String(take.id) }, '删除片段'), { small: true, danger: true, disabled: busy !== '' }),
-              ]),
             ])),
             compareA === '' || compareB === ''
               ? span('mwb-note', { key: 'cmp-hint' }, '把两条片段分别设成 A / B，就能在同一进度上对比：')
