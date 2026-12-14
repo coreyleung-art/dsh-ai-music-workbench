@@ -6,6 +6,7 @@ import { buildPlan, genreList, slugify } from './lib/plan.js'
 import { qcLyrics, renderLyricReport } from './lib/lyrics.js'
 import { addTake, applyPlan, emptyDelivery, exportProject, hubRoot, listProjects, loadProject, projectFile, projectRoot, saveProject } from './lib/store.js'
 import { analyzeAudio, renderAudioReport } from './lib/audio.js'
+import { diagnoseFile } from './lib/audio-diag.js'
 import { buildClickWav } from './lib/click.js'
 import { analyzeAudio as analyzeAudioFile, renderAudioFeatures } from './lib/analyze-audio.js'
 import { notesFromFile, renderPitch } from './lib/pitch.js'
@@ -2193,6 +2194,17 @@ function createMusicRouteHandler(ctx) {
         sendJson(response, 200, removeClip(home, rel))
         return
       }
+      if (pathname === '/music-hub/audio-diag') {
+        if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
+        const rel = String(url.searchParams.get('rel') || '').replace(/\\/g, '/')
+        if (rel === '' || rel.includes('..')) { sendJson(response, 400, { ok: false, error: '需要 rel，且不能跳出 uploads' }); return }
+        const home = ensureHubHome(resolveHubHome()).home
+        const target = join(home, 'uploads', rel.replace(/^uploads\//, ''))
+        if (existsSync(target) === false) { sendJson(response, 404, { ok: false, error: '找不到录音：' + rel }); return }
+        sendJson(response, 200, diagnoseFile(target))
+        return
+      }
+
       if (pathname === '/music-hub/clips') {
         if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { ok: false, error: '该接口只读' }); return }
         const home = ensureHubHome(resolveHubHome()).home

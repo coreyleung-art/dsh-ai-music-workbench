@@ -87,6 +87,8 @@ window.__ModuleLoader__.load({
   '.mwb-trace-stage{font-size:11px;color:var(--mwb-accent);text-transform:uppercase;letter-spacing:.04em;min-width:44px}',
   '.mwb-trace-time{font-size:11px;color:var(--mwb-ink-2);font-variant-numeric:tabular-nums}',
   '.mwb-note.is-ok{color:var(--mwb-ok)}',
+  '.mwb-diag{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--mwb-line);border-radius:8px;background:var(--mwb-panel-2)}',
+  '.mwb-note.is-warn{color:var(--mwb-accent)}',
   '.mwb-clip-lib{display:flex;flex-direction:column;gap:8px;border:1px solid var(--mwb-line);border-radius:10px;padding:12px;background:var(--mwb-panel)}',
   '.mwb-clip-row{display:flex;flex-direction:column;gap:8px;padding:8px 0;border-bottom:1px dashed var(--mwb-line)}',
   '.mwb-clip-row:last-child{border-bottom:0}',
@@ -653,6 +655,7 @@ class MwbBoundary extends React.Component {
       const [recSecs, setRecSecs] = useState(0)
       const [selectedFile, setSelectedFile] = useState('')
       const [clipBusy, setClipBusy] = useState('')
+      const [diag, setDiag] = useState(null)
       const [tweakVoicing, setTweakVoicing] = useState('')
       const [tweakHumanize, setTweakHumanize] = useState('')
       const [tweakSeed, setTweakSeed] = useState(true)
@@ -2129,6 +2132,22 @@ class MwbBoundary extends React.Component {
         return String(rel).split('/').pop()
       }
 
+      // 把"听着有电流声"变成可核对的数字：削波 / 工频 / 嘶声 / 底噪
+      function diagnoseClip(clip) {
+        const rel = String(clip.rel)
+        setDiag({ rel, pending: true })
+        fetch('/music-hub/audio-diag?rel=' + encodeURIComponent(rel))
+          .then((response) => (response.ok ? response.json() : null))
+          .then((report) => {
+            if (report !== null && report !== undefined && report.ok === true) {
+              setDiag({ rel, report })
+            } else {
+              setDiag({ rel, error: String((report && report.error) || '诊断接口没返回') })
+            }
+          })
+          .catch(() => setDiag({ rel, error: '诊断接口不可用' }))
+      }
+
       function useClip(clip) {
         setVoicePath(String(clip.wav || ''))
         setHumResult(null)
@@ -2184,7 +2203,18 @@ class MwbBoundary extends React.Component {
             div('mwb-row', { key: 'acts' }, [
               button(clipBusy === String(clip.rel) ? '删除中…' : '用这段', () => useClip(clip), { small: true, disabled: clipBusy !== '' }),
               button('删除', () => removeClip(clip), { small: true, danger: true, disabled: clipBusy !== '' }),
+              button('诊断', () => diagnoseClip(clip), { small: true, ghost: true, disabled: clipBusy !== '' }),
             ]),
+            diag === null || diag.rel !== String(clip.rel)
+              ? null
+              : div('mwb-diag', { key: 'diag', role: 'status' }, diag.pending === true
+                ? '正在诊断……'
+                : diag.error !== undefined
+                  ? span('mwb-note is-error', { key: 'e' }, diag.error)
+                  : [
+                    span('mwb-note', { key: 'm' }, '峰值 ' + String(diag.report.peakDb) + ' dBFS · RMS ' + String(diag.report.rmsDb) + ' · 底噪 ' + String(diag.report.noiseFloorDb) + ' dB · 工频 ' + String(diag.report.humDb) + ' dB · 嘶声 ' + String(diag.report.hissDb) + ' dB · 削波 ' + String(diag.report.clippedSamples) + ' 样本'),
+                    ...(Array.isArray(diag.report.findings) ? diag.report.findings : []).map((item, index) => div('mwb-note' + (item.level === 'warn' ? ' is-warn' : item.level === 'error' ? ' is-error' : ' is-ok'), { key: 'f' + String(index) }, item.text)),
+                  ]),
           ])),
         ])
       }
