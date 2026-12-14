@@ -79,6 +79,11 @@ window.__ModuleLoader__.load({
   '.mwb-mode-fab-ico{font-size:12px;color:var(--mwb-accent)}',
   '.mwb-mode-fab-arrow{font-size:12px;color:var(--mwb-ink-2);opacity:.8}',
   '.mwb-mode-fab-txt{letter-spacing:.02em}',
+  '.mwb-trace-card{display:flex;flex-direction:column;gap:6px;border:1px solid var(--mwb-line);border-radius:10px;padding:10px;background:var(--mwb-panel)}',
+  '.mwb-trace-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}',
+  '.mwb-trace-stage{font-size:11px;color:var(--mwb-accent);text-transform:uppercase;letter-spacing:.04em;min-width:44px}',
+  '.mwb-trace-time{font-size:11px;color:var(--mwb-ink-2);font-variant-numeric:tabular-nums}',
+  '.mwb-note.is-ok{color:var(--mwb-ok)}',
   '.mwb-clip-lib{display:flex;flex-direction:column;gap:8px;border:1px solid var(--mwb-line);border-radius:10px;padding:12px;background:var(--mwb-panel)}',
   '.mwb-clip-row{display:flex;flex-direction:column;gap:8px;padding:8px 0;border-bottom:1px dashed var(--mwb-line)}',
   '.mwb-clip-row:last-child{border-bottom:0}',
@@ -397,6 +402,42 @@ function keyToScaleTonic(keyText) {
 }
 
 // 麦克风 RMS → 0..1 电平（×3.4 是为了让小音量也看得见，再夹到 1）
+// 时间格式化不用 toLocaleString，避免不同环境输出不一致
+function stampOf(ms) {
+  const value = Number(ms)
+  if (Number.isFinite(value) !== true || value <= 0) return ''
+  const date = new Date(value)
+  const pad = (n) => (n < 10 ? '0' + String(n) : String(n))
+  return String(date.getFullYear()) + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes())
+}
+
+function relativeOf(ms, nowMs) {
+  const value = Number(ms)
+  const now = Number(nowMs)
+  if (Number.isFinite(value) !== true || value <= 0) return ''
+  if (Number.isFinite(now) !== true) return ''
+  const diff = Math.max(0, now - value)
+  const minute = 60000
+  if (diff < minute) return '刚刚'
+  if (diff < 60 * minute) return String(Math.round(diff / minute)) + ' 分钟前'
+  if (diff < 24 * 60 * minute) return String(Math.round(diff / (60 * minute))) + ' 小时前'
+  return String(Math.round(diff / (24 * 60 * minute))) + ' 天前'
+}
+
+// 产物是不是在"我选的那段哼唱"之后生成的：这是可核对的，不是感觉
+function provenanceOf(artifactMs, humMs) {
+  const artefact = Number(artifactMs)
+  const hum = Number(humMs)
+  if (Number.isFinite(artefact) !== true || artefact <= 0) return { verdict: 'unknown', text: '产物没有时间戳，无法核对' }
+  if (Number.isFinite(hum) !== true || hum <= 0) return { verdict: 'nohum', text: '没选中哼唱片段，只显示生成时间' }
+  if (artefact >= hum) {
+    const minutes = Math.round((artefact - hum) / 60000)
+    return { verdict: 'after', text: '晚于哼唱 ' + String(minutes) + ' 分钟，是照这段哼唱生成的' }
+  }
+  const minutes = Math.round((hum - artefact) / 60000)
+  return { verdict: 'before', text: '早于哼唱 ' + String(minutes) + ' 分钟，是旧文件，需要重新渲染' }
+}
+
 function meterLevel(rms) {
   const value = Number(rms)
   if (Number.isFinite(value) !== true || value <= 0) return 0
@@ -601,6 +642,9 @@ class MwbBoundary extends React.Component {
       const [recSecs, setRecSecs] = useState(0)
       const [selectedFile, setSelectedFile] = useState('')
       const [clipBusy, setClipBusy] = useState('')
+      const [tweakVoicing, setTweakVoicing] = useState('')
+      const [tweakHumanize, setTweakHumanize] = useState('')
+      const [tweakSeed, setTweakSeed] = useState(true)
       const [clips, setClips] = useState([])
 
       const [title, setTitle] = useState('Neon Mile')
@@ -2124,6 +2168,29 @@ class MwbBoundary extends React.Component {
         ])
       }
 
+      function rerunWithTweaks() {
+        if (current === null || busy !== '') return
+        const seed = tweakSeed === true && humResult !== null && Array.isArray(humResult.melody)
+          ? humResult.melody.map((note) => Number(note && note.midi)).filter((value) => Number.isFinite(value))
+          : []
+        setError('')
+        run('compose', {
+          slug: current.slug,
+          voicing: tweakVoicing === '' ? undefined : tweakVoicing,
+          humanize: tweakHumanize === '' ? undefined : tweakHumanize,
+          melodySeed: seed.length >= 2 ? seed : undefined,
+          seedSections: seed.length >= 2 && humAllSections === true ? 'vocal' : undefined,
+        }, '按微调重作曲').then((result) => {
+          if (result.ok !== true) return
+          return run('mix', { slug: current.slug, topic: 'render', keepStems: false }, '重新渲染').then((rendered) => {
+            if (rendered.ok !== true) return
+            setNotice('已按微调重跑：' + String(rendered.render && rendered.render.measurement ? rendered.render.measurement.integrated : '?') + ' LUFS · 新 mix.wav 已落盘')
+            loadArtifacts()
+            openProject(current.slug)
+          })
+        })
+      }
+
       function selectArtifact(name) {
         const file = String(name)
         setSelectedFile(file)
@@ -2432,12 +2499,70 @@ class MwbBoundary extends React.Component {
               }, [
                 span('mwb-artifact-pick-dot', { key: 'd', 'aria-hidden': 'true' }, mixName === String(file.name) ? '●' : '○'),
                 span('mwb-artifact-name', { key: 'n' }, String(file.name) + ' · ' + String(Math.max(1, Math.round(file.bytes / 1024))) + 'KB'),
+                file.mtimeMs === undefined ? null : span('mwb-note', { key: 'mt' }, '生成 ' + stampOf(file.mtimeMs)),
               ]),
               h('audio', { key: 'a', className: 'mwb-audio is-artifact', controls: true, preload: 'none', src: buildAudioUrl(current.slug, projectDirNow(), String(file.name)), 'aria-label': '试听 ' + String(file.name) }),
             ])),
             ...(Array.isArray(artifacts.files) ? artifacts.files : []).filter((file) => /\.wav$/i.test(file.name) === false).slice(0, 4).map((file) => span('mwb-artifact', { key: 'f-' + file.name }, String(file.name) + ' · ' + String(Math.max(1, Math.round(file.bytes / 1024))) + 'KB')),
           ]),
         div('mwb-row', { key: 'pr' }, [button('刷新产物', loadArtifacts, { small: true, ghost: true, disabled: current === null })]),
+
+        // 来源核对：这条产物到底是不是"我哼唱之后"生成的
+        (() => {
+          const picked = clips.find((clip) => String(clip.wav || '') === voicePath.trim())
+          const humMs = picked === undefined ? 0 : Date.parse(String(picked.createdAt || ''))
+          const target = artifacts !== null && artifacts.exists === true && Array.isArray(artifacts.files)
+            ? artifacts.files.find((file) => String(file.name) === mixName)
+            : undefined
+          const verdict = provenanceOf(target === undefined ? 0 : target.mtimeMs, humMs)
+          if (verdict.verdict === 'unknown') return null
+          return div('mwb-trace-card', { key: 'prov' }, [
+            div('mwb-cardtitle', { key: 't' }, '来源核对'),
+            span('mwb-note ' + (verdict.verdict === 'before' ? 'is-error' : 'is-ok'), { key: 'v', role: 'status' }, verdict.text),
+            picked === undefined
+              ? null
+              : span('mwb-note', { key: 'h' }, '对照片段：' + String(picked.rel).split('/').pop() + '（' + stampOf(humMs) + '）'),
+          ])
+        })(),
+
+        // 生产记录：阶段 / 时间 / 参数
+        current === null || Array.isArray(current.project.trace) !== true || current.project.trace.length === 0
+          ? null
+          : div('mwb-trace-card', { key: 'trace' }, [
+            div('mwb-cardtitle', { key: 't' }, '生产记录 · ' + String(current.project.trace.length)),
+            ...current.project.trace.slice(-8).reverse().map((entry, index) => div('mwb-trace-row', { key: 'tr' + String(index) }, [
+              span('mwb-trace-stage', { key: 's' }, String(entry.stage || '?')),
+              span('mwb-trace-time', { key: 'a' }, stampOf(Date.parse(String(entry.at || '')))),
+              span('mwb-note', { key: 'p' }, [
+                entry.stage === 'plan' ? String(entry.bpm || '?') + ' BPM ' + String(entry.key && entry.key.name ? entry.key.name : (entry.key || '')) + ' · ' + String(entry.sections || '?') + ' 段' : '',
+                entry.stage === 'compose' ? String(entry.bpm || '?') + ' BPM ' + String(entry.key && entry.key.name ? entry.key.name : '') + ' · ' + String(entry.seedNotes || 0) + ' 音种子(' + String(entry.seedSections || 'first') + ') · ' + String(entry.warnings || 0) + ' 条建议' : '',
+                entry.stage === 'render' ? String(entry.seconds || '?') + ' 秒 · ' + String(entry.sampleRate || '?') + ' Hz · ' + (entry.integrated === null || entry.integrated === undefined ? '?' : String(entry.integrated)) + ' LUFS' : '',
+              ].filter((text) => text !== '').join(' · ')),
+            ])),
+          ]),
+
+        // 微调后重跑
+        current === null ? null : div('mwb-trace-card', { key: 'tweak' }, [
+          div('mwb-cardtitle', { key: 't' }, '微调后重跑'),
+          div('mwb-row', { key: 'r1' }, [
+            selectBox(tweakVoicing, setTweakVoicing, [
+              { value: '', label: '排列：默认' },
+              { value: 'close', label: '排列：close' },
+              { value: 'drop2', label: '排列：drop2' },
+              { value: 'open', label: '排列：open' },
+              { value: 'quartal', label: '排列：quartal' },
+            ]),
+            selectBox(tweakHumanize, setTweakHumanize, [
+              { value: '', label: '律动：默认' },
+              { value: 'tight', label: '律动：tight' },
+              { value: 'mpc54', label: '律动：mpc54' },
+              { value: 'triplet', label: '律动：triplet' },
+              { value: 'lazy', label: '律动：lazy' },
+            ]),
+          ]),
+          check(tweakSeed, setTweakSeed, '用当前哼唱作旋律种子'),
+          button(busy === '' ? '按这些参数重跑' : busy, rerunWithTweaks, { small: true, primary: true, disabled: busy !== '' }),
+        ]),
 
         div('mwb-rail-title', { key: 't' }, '轨道 · ' + String(trackRows.length)),
         trackRows.length === 0 ? span('mwb-note', { key: 'e' }, '还没有作曲') : null,
@@ -2633,6 +2758,6 @@ class MwbBoundary extends React.Component {
     }
 
     return { inject: ['slots'], apply: apply, __internals: {
-        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildPlanOverride: buildPlanOverride, computeStepDone: computeStepDone, keyToScaleTonic: keyToScaleTonic, meterLevel: meterLevel, loopRangeSeconds: loopRangeSeconds, sectionStartSeconds: sectionStartSeconds, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
+        scoreImage, Panel: Panel, runSongChain: runSongChain, projectDirOfCurrent: projectDirOfCurrent, projectRootOf: projectRootOf, buildPlanOverride: buildPlanOverride, computeStepDone: computeStepDone, keyToScaleTonic: keyToScaleTonic, meterLevel: meterLevel, stampOf: stampOf, relativeOf: relativeOf, provenanceOf: provenanceOf, loopRangeSeconds: loopRangeSeconds, sectionStartSeconds: sectionStartSeconds, buildArtifactsUrl: buildArtifactsUrl, buildAudioUrl: buildAudioUrl } }
   },
 })

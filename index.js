@@ -67,6 +67,14 @@ export const inject = ['tools']
 
 const log = (...args) => console.warn('[ai-music-workbench]', ...args)
 
+// 生产记录：每个阶段留一行，说明"这条产物是怎么来的、什么时候来的"
+function recordTrace(project, entry) {
+  if (project === null || project === undefined || typeof project !== 'object') return
+  const trace = Array.isArray(project.trace) ? project.trace : []
+  trace.push(Object.assign({ at: new Date().toISOString() }, entry))
+  project.trace = trace.slice(-60)
+}
+
 function projectDirOf(ctx, explicit) {
   if (typeof explicit === 'string' && explicit.trim() !== '') return resolve(explicit.trim())
   // 默认写到主仓库（已在非系统盘），不跟随会话 cwd，避免产出物落进 C 盘。
@@ -409,6 +417,18 @@ export async function runOperation(ctx, op, payload) {
   if (op === 'plan') {
     const plan = buildPlan(args)
     const saved = applyPlan(projectDir, plan)
+    const traced = requireProject(projectDir, saved.slug)
+    if (traced.error === undefined) {
+      recordTrace(traced.project, {
+        stage: 'plan',
+        title: plan.spec.title,
+        bpm: plan.spec.bpm,
+        key: plan.spec.key,
+        genre: plan.spec.genreId,
+        sections: plan.sections.length,
+      })
+      saveProject(projectDir, traced.slug, traced.project)
+    }
     return { ok: true, projectDir, slug: saved.slug, plan, file: projectFile(projectDir, saved.slug) }
   }
 
@@ -558,7 +578,21 @@ export async function runOperation(ctx, op, payload) {
       chosenSeed: search === null ? (Number(args.variantSeed) || 0) : search.best.variantSeed,
       score: verdict.ok === true ? verdict.score : null,
       generatedAt: new Date().toISOString(),
+      seed: Array.isArray(args.melodySeed) && args.melodySeed.length >= 2
+        ? { notes: args.melodySeed.map(Number).filter((value) => Number.isFinite(value)), sections: args.seedSections === 'vocal' ? 'vocal' : 'first' }
+        : null,
     }
+    recordTrace(found.project, {
+      stage: 'compose',
+      bpm: composition.bpm,
+      key: composition.key,
+      seedNotes: found.project.composition.seed === null ? 0 : found.project.composition.seed.notes.length,
+      seedSections: found.project.composition.seed === null ? null : found.project.composition.seed.sections,
+      search: search === null ? null : search.candidates.length,
+      voicing: args.voicing || null,
+      humanize: args.humanize || null,
+      warnings: composition.warnings.length,
+    })
     // Persist the choices so render/export reproduce the same performance.
     found.project.plan.spec.arrange = args.arrange === true
     found.project.plan.spec.variantSeed = found.project.composition.chosenSeed
@@ -920,6 +954,16 @@ export async function runOperation(ctx, op, payload) {
           : renderCompositionAudio(composition, dir, { sampleRate: args.sampleRate, keepStems: args.keepStems !== false })
       if (rendered.ok !== true) return rendered
       const measurement = await analyzeAudio(rendered.mix.path)
+      recordTrace(found.project, {
+        stage: 'render',
+        file: 'mix.wav',
+        bytes: rendered.mix.bytes,
+        seconds: measurement.ok === true ? Math.round(Number(measurement.format.duration) || 0) : null,
+        sampleRate: measurement.ok === true ? Number(measurement.format.sampleRate) || null : null,
+        integrated: measurement.ok === true ? measurement.loudness.integrated : null,
+        engine: String(args.engine || 'synth'),
+      })
+      saveProject(projectDir, found.slug, found.project)
       return {
         ok: true,
         projectDir,
@@ -2066,12 +2110,18 @@ function createMusicRouteHandler(ctx) {
         const files = []
         for (const name of ['mix.wav', 'composition.mid', 'project.json', 'score.musicxml', 'score.svg', 'prompt.md', 'lyrics.txt']) {
           const target = join(dir, name)
-          if (existsSync(target)) files.push({ name, bytes: statSync(target).size })
+          if (existsSync(target)) {
+            const stat = statSync(target)
+            files.push({ name, bytes: stat.size, mtime: stat.mtime.toISOString(), mtimeMs: stat.mtimeMs })
+          }
         }
         const stemsDir = join(dir, 'stems')
         if (existsSync(stemsDir)) {
           for (const name of readdirSync(stemsDir)) {
-            if (/\.wav$/i.test(name)) files.push({ name: 'stems/' + name, bytes: statSync(join(stemsDir, name)).size })
+            if (/\.wav$/i.test(name)) {
+              const stat = statSync(join(stemsDir, name))
+              files.push({ name: 'stems/' + name, bytes: stat.size, mtime: stat.mtime.toISOString(), mtimeMs: stat.mtimeMs })
+            }
           }
         }
         sendJson(response, 200, { ok: true, exists: true, dir, slug, files })
