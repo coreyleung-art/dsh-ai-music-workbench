@@ -107,6 +107,17 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
     （原始字节）→ `lib/upload.js` 的 `saveUpload` 落到 `<hub>/uploads/` → 自动填进「参考人声路径」，
     接着点「分析声纹」。麦克风不可用/权限被拒时给中文提示，不静默失败。
 
+> 修订：上传实际走既有的 `POST /music-hub/upload?kind=hum&ext=webm`（会 ffmpeg 转 wav、ffprobe 取时长、
+> 登记到 clip 索引，返回 `{ok, wav, rel, seconds}`），客户端读 `payload.wav` 填路径。
+> 我一度重复实现了一条同名路由，已删除——**同一路径只留一条**。
+
+14. **节拍器用真实 WAV，不再用振荡器**：`lib/click.js` 的 `buildClickWav({bpm, meter, bars, accent})`
+    生成 16bit/44.1k 单声道 WAV（重音 1568Hz 振幅 0.85、弱拍 1046Hz 0.5、30ms 指数衰减包络），
+    `GET /music-hub/click?bpm=&meter=&bars=` 直接返回 `audio/wav`。
+    - 节拍器开关 = `<audio loop>` 播 `bars=1`；「试听节拍」按两小节播一次。
+    - 这份字节可下载试听（`F:/AI-Music-Hub/exports/click-108-4bars.wav` 是同一函数产物），
+      也能被 `tests/click.test.mjs` 断言头/时长/拍点振幅/重音关系——**"听不到"不再是黑盒**。
+
 ## 4. 已知丢失、待重建（按优先级）
 
 回滚前做过、回滚后没有的（不要以为是 bug，是没写）：
