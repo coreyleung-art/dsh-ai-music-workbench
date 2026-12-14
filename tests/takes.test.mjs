@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
-const reactDir = process.env.SEMANTIC_REACT_DIR || 'C:/Users/LENOVO/Documents/deepseek-harness/default-workspace/connector-hub'
+const reactDir = process.env.SEMANTIC_REACT_DIR || 'C:/Users/YOUR_USERNAME/Documents/deepseek-harness/default-workspace/connector-hub'
 const probe = createRequire(reactDir + '/noop.js')
 const React = probe('react')
 const code = readFileSync('client.js', 'utf8')

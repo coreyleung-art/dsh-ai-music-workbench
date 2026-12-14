@@ -65,14 +65,14 @@
       }
     ],
     "evidence": [
-      "C:\\Users\\LENOVO\\.dsh\\profiles\\desktop\\merchant-browser-wall\\desktop-captures\\screen-1797230982009.png"
+      "C:\\Users\\YOUR_USERNAME\\.dsh\\profiles\\desktop\\merchant-browser-wall\\desktop-captures\\screen-1797230982009.png"
     ],
     "invalidEvidence": [],
     "summary": "录音电平表 + 产物选中：播放条写「正在放：mix.wav」，rail 行 ●/○ 可选；validate 与 43 个单测文件全绿",
     "at": "2026-12-14T06:49:57.218Z"
   },
   "directionsBoard": {
-    "path": "C:\\Users\\LENOVO\\Documents\\deepseek-harness\\default-workspace\\ai-music-workbench\\.design-hub\\gate\\directions.svg",
+    "path": "C:\\Users\\YOUR_USERNAME\\Documents\\deepseek-harness\\default-workspace\\ai-music-workbench\\.design-hub\\gate\\directions.svg",
     "relativePath": ".design-hub\\gate\\directions.svg",
     "width": 1440,
     "height": 900,

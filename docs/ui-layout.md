@@ -250,7 +250,7 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
 3. 每次改完立刻：
    ```powershell
    node --check client.js
-   $env:SEMANTIC_REACT_DIR="C:\Users\LENOVO\Documents\deepseek-harness\default-workspace\connector-hub"
+   $env:SEMANTIC_REACT_DIR="C:\Users\YOUR_USERNAME\Documents\deepseek-harness\default-workspace\connector-hub"
    node tests/panel.smoke.mjs
    npm run check      # 语法 + 单测 + 冒烟 + 能力覆盖
    ```
@@ -262,7 +262,7 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
 已知可用基线打成了 tag `v0.2.0-panel`（提交 `06f5da0`）。回滚单文件：
 
 ```powershell
-cd C:\Users\LENOVO\Documents\deepseek-harness\default-workspace\ai-music-workbench
+cd C:\Users\YOUR_USERNAME\Documents\deepseek-harness\default-workspace\ai-music-workbench
 git checkout v0.2.0-panel -- client.js
 node --check client.js
 ```

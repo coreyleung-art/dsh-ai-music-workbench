@@ -42,9 +42,9 @@
 ## 运行方式
 
 ```powershell
-cd C:\Users\LENOVO\Documents\deepseek-harness\default-workspace\ai-music-workbench
+cd C:\Users\YOUR_USERNAME\Documents\deepseek-harness\default-workspace\ai-music-workbench
 node --check client.js; node --check index.js
-$env:SEMANTIC_REACT_DIR = "C:\Users\LENOVO\Documents\deepseek-harness\default-workspace\connector-hub"
+$env:SEMANTIC_REACT_DIR = "C:\Users\YOUR_USERNAME\Documents\deepseek-harness\default-workspace\connector-hub"
 node tests/panel.smoke.mjs
 node --test tests/
 node tests/audit.mjs          # 汇总报告

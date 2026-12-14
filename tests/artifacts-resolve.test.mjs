@@ -5,7 +5,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
-const reactDir = process.env.SEMANTIC_REACT_DIR || 'C:/Users/LENOVO/Documents/deepseek-harness/default-workspace/connector-hub'
+const reactDir = process.env.SEMANTIC_REACT_DIR || 'C:/Users/YOUR_USERNAME/Documents/deepseek-harness/default-workspace/connector-hub'
 const probe = createRequire(reactDir + '/noop.js')
 const React = probe('react')
 const code = readFileSync('client.js', 'utf8')
@@ -15,7 +15,7 @@ const fakeRequire = (name) => { if (name === 'react') return React; throw new Er
 new Function('window', 'require', code)({ __ModuleLoader__: loader, setTimeout, localStorage: undefined }, fakeRequire)
 const internals = captured.factory(fakeRequire).__internals
 
-const ROOT = 'C:/Users/LENOVO/.dsh/profiles/desktop'
+const ROOT = 'C:/Users/YOUR_USERNAME/.dsh/profiles/desktop'
 const SLUG = '夜路驾车-霓虹与雨-克制的怀旧'
 
 test('客户端把工程文件路径还原成根目录', () => {

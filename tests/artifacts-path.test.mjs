@@ -40,10 +40,10 @@ const skip = internals === null
 
 test('projectDirOfCurrent 从 project.json 路径反推目录', { skip }, () => {
   const dir = internals.projectDirOfCurrent(
-    { file: 'C:/Users/LENOVO/.dsh/profiles/desktop/.music-hub/夜路驾车/project.json' },
+    { file: 'C:/Users/YOUR_USERNAME/.dsh/profiles/desktop/.music-hub/夜路驾车/project.json' },
     'F:/AI-Music-Hub/projects',
   )
-  assert.equal(dir, 'C:/Users/LENOVO/.dsh/profiles/desktop/.music-hub/夜路驾车')
+  assert.equal(dir, 'C:/Users/YOUR_USERNAME/.dsh/profiles/desktop/.music-hub/夜路驾车')
 })
 
 test('projectDirOfCurrent 兼容反斜杠 Windows 路径', { skip }, () => {

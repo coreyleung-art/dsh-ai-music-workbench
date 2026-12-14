@@ -1,7 +1,7 @@
 # AI 音乐制作工作台（dsh-ai-music-workbench）— 实施计划
 
 > 状态：**已实施并安装**（`plugin_manager install_bundle` → `application: applied`，无警告）。
-> 包目录：`C:/Users/LENOVO/Documents/deepseek-harness/default-workspace/ai-music-workbench`
+> 包目录：`C:/Users/YOUR_USERNAME/Documents/deepseek-harness/default-workspace/ai-music-workbench`
 > 与其它 20+ 个 `@local/*` 插件同目录，安装后以 link 方式接入当前 profile。
 > 验收结果见文末「交付对照」。
 

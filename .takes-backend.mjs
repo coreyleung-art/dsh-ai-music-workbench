@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
-const dir = 'C:/Users/LENOVO/Documents/deepseek-harness/default-workspace/ai-music-workbench'
+const dir = 'C:/Users/YOUR_USERNAME/Documents/deepseek-harness/default-workspace/ai-music-workbench'
 const indexPath = dir + '/index.js'
 let code = readFileSync(indexPath, 'utf8')
 const done = []
