@@ -316,9 +316,13 @@ window.__ModuleLoader__.load({
 async function runSongChain(options) {
   const input = options || {}
   if (typeof input.api !== 'function') return { ok: false, stage: '初始化', op: 'api', error: '缺少注入的 api', done: [] }
+  const seed = Array.isArray(input.melodySeed) ? input.melodySeed.map(Number).filter((value) => Number.isFinite(value)) : []
+  const composeExtra = seed.length >= 2
+    ? { melodySeed: seed, seedSections: input.seedSections === 'vocal' ? 'vocal' : undefined }
+    : {}
   const stages = [
     ['plan', { title: String(input.brief || '').slice(0, 40), brief: String(input.brief || ''), genre: input.genreId }, '① 生成蓝图'],
-    ['compose', {}, '② 写和弦与旋律'],
+    ['compose', composeExtra, seed.length >= 2 ? '② 写和弦与旋律（哼唱种子）' : '② 写和弦与旋律'],
     ['mix', { topic: 'render', keepStems: false }, '③ 渲染小样'],
   ]
   const done = []
@@ -824,10 +828,11 @@ class MwbBoundary extends React.Component {
           .catch(() => { /* 产物读不到不影响主流程 */ })
       }
 
-      async function makeSongNow(draftArg) {
+      async function makeSongNow(draftArg, seedArg) {
         if (busy !== '') return
         const source = typeof draftArg === 'string' && draftArg.trim() !== '' ? draftArg : brief
         const draft = source.trim() === '' ? '一首能让人安静下来的歌' : source.trim()
+        const seed = Array.isArray(seedArg) ? seedArg.map(Number).filter((value) => Number.isFinite(value)) : []
         setError('')
         setNotice('')
         const chain = await runSongChain({
@@ -836,6 +841,8 @@ class MwbBoundary extends React.Component {
           brief: draft,
           genreId,
           slug: current === null ? undefined : current.slug,
+          melodySeed: seed,
+          seedSections: humAllSections === true ? 'vocal' : undefined,
           onStage: (label) => setBusy(label),
         })
         setBusy('')
@@ -1944,6 +1951,24 @@ class MwbBoundary extends React.Component {
         })
       }
 
+      function humSong() {
+        if (busy !== '') return
+        const target = voicePath.trim()
+        if (target === '') { setError('先点「开始录音」，哼 3–5 个音再停'); return }
+        const tonal = keyToScaleTonic(shellPlan.key || 'C major')
+        setError('')
+        setBusy('识别哼唱')
+        run('intake', { topic: 'humming', path: target, scale: tonal.scale, tonicPc: tonal.tonicPc }, '识别哼唱').then((hum) => {
+          setBusy('')
+          if (hum.ok !== true) return
+          setHumResult(hum)
+          const seed = (Array.isArray(hum.melody) ? hum.melody : []).map((note) => Number(note && note.midi)).filter((value) => Number.isFinite(value))
+          if (seed.length < 2) { setError('只识别到 ' + String(seed.length) + ' 个音，太短了'); return }
+          const draft = simpleDraft.trim() !== '' ? simpleDraft.trim() : ('哼唱动机 ' + seed.slice(0, 4).join('-'))
+          makeSongNow(draft, seed)
+        })
+      }
+
       function analyzeHum() {
         const target = voicePath.trim()
         if (target === '') { setError('先录一段哼唱，或填一个音频路径'); return }
@@ -2271,6 +2296,13 @@ class MwbBoundary extends React.Component {
           div('mwb-simple-row', { key: 'r' }, [
             button(busy === '' ? '生成一首歌' : busy, runSimple, { primary: true, disabled: busy !== '' }),
             span('mwb-note', { key: 'hint' }, busy === '' ? '约 15–25 秒' : '正在：' + busy),
+          ]),
+          div('mwb-simple-row', { key: 'hum' }, [
+            button(recording === true ? '停止录音' : '① 哼一段（3–5 个音）', recording === true ? stopRecording : startRecording, { small: true }),
+            button('② 用哼唱生成一首歌', humSong, { small: true, disabled: busy !== '' }),
+            humResult === null
+              ? span('mwb-note', { key: 'h' }, voicePath.trim() === '' ? '录完会自动上传；也可以直接填音频路径' : '已就绪：' + voicePath.trim().split(/[\\/]/).pop())
+              : span('mwb-note', { key: 'h2' }, '哼唱识别到 ' + String((humResult.melody || []).length) + ' 个音，平均误差 ' + String(humResult.averageError) + ' 半音'),
           ]),
           chainNote === '' ? null : div('mwb-simple-note is-done', { key: 'done', role: 'status' }, chainNote),
           notice === '' ? null : div('mwb-simple-note is-done', { key: 'notice', role: 'status' }, notice),

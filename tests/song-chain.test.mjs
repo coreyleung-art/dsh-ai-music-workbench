@@ -103,6 +103,23 @@ test('没有注入 api 时立即返回失败', { skip }, async () => {
   assert.equal(result.stage, '初始化')
 })
 
+test('带哼唱种子时，compose 阶段会收到 melodySeed', { skip }, async () => {
+  const { api, calls } = fakeApi('')
+  const result = await internals.runSongChain({ api, brief: '测试', genreId: 'pop', melodySeed: [60, 62, 64], seedSections: 'vocal' })
+  assert.equal(result.ok, true)
+  const compose = calls.find((call) => call.op === 'compose')
+  assert.deepEqual(compose.args.melodySeed, [60, 62, 64])
+  assert.equal(compose.args.seedSections, 'vocal')
+  assert.ok(result.done[1].includes('哼唱种子'), '阶段名应标出用了种子：' + result.done[1])
+})
+
+test('种子非法（少于两个音 / 非数字）时不传给 compose', { skip }, async () => {
+  const { api, calls } = fakeApi('')
+  await internals.runSongChain({ api, brief: '测试', melodySeed: [60, 'x'] })
+  const compose = calls.find((call) => call.op === 'compose')
+  assert.equal(compose.args.melodySeed, undefined)
+})
+
 test('产物 URL 会带上工程真实目录', { skip }, () => {
   const dir = internals.projectDirOfCurrent({ file: 'C:/ws/.music-hub/demo/project.json' }, '')
   assert.equal(dir, 'C:/ws/.music-hub/demo')
