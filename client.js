@@ -555,6 +555,7 @@ class MwbBoundary extends React.Component {
       const recorderRef = useRef(null)
       const [humResult, setHumResult] = useState(null)
       const [humAllSections, setHumAllSections] = useState(false)
+      const [clips, setClips] = useState([])
 
       const [title, setTitle] = useState('Neon Mile')
       const [artist, setArtist] = useState('')
@@ -675,6 +676,15 @@ class MwbBoundary extends React.Component {
       useEffect(() => {
         try { window.localStorage.setItem('music-hub:simple', simpleMode === true ? '1' : '0') } catch { /* 忽略 */ }
       }, [simpleMode])
+
+      useEffect(() => {
+        fetch('/music-hub/clips?limit=6')
+          .then((response) => (response.ok ? response.json() : null))
+          .then((payload) => {
+            if (payload !== null && payload !== undefined && Array.isArray(payload.clips)) setClips(payload.clips)
+          })
+          .catch(() => { /* 片段列表读不到不影响主流程 */ })
+      }, [])
 
       async function runSimple() {
         const draft = simpleDraft.trim()
@@ -2303,6 +2313,19 @@ class MwbBoundary extends React.Component {
             humResult === null
               ? span('mwb-note', { key: 'h' }, voicePath.trim() === '' ? '录完会自动上传；也可以直接填音频路径' : '已就绪：' + voicePath.trim().split(/[\\/]/).pop())
               : span('mwb-note', { key: 'h2' }, '哼唱识别到 ' + String((humResult.melody || []).length) + ' 个音，平均误差 ' + String(humResult.averageError) + ' 半音'),
+          ]),
+          clips.length === 0 ? null : div('mwb-row', { key: 'clip-pick' }, [
+            span('mwb-note', { key: 't' }, '之前录过：'),
+            selectBox('', (rel) => {
+              const picked = clips.find((clip) => clip.rel === rel)
+              if (picked === undefined) return
+              setVoicePath(String(picked.wav || ''))
+              setHumResult(null)
+              setNotice('已选中 ' + String(picked.rel).split('/').pop() + '（' + String(picked.seconds) + ' 秒）')
+            }, [{ value: '', label: '选一段已录的哼唱…' }].concat(clips.map((clip) => ({
+              value: String(clip.rel),
+              label: String(clip.rel).split('/').pop() + ' · ' + String(clip.seconds) + 's',
+            })))),
           ]),
           chainNote === '' ? null : div('mwb-simple-note is-done', { key: 'done', role: 'status' }, chainNote),
           notice === '' ? null : div('mwb-simple-note is-done', { key: 'notice', role: 'status' }, notice),
