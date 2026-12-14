@@ -200,6 +200,15 @@ style → transport → nav → main[header, error?, notice?, catalogError?, pan
       下方 A/B 对比播放器切边时保留 `currentTime` 与播放状态（同一进度听差别）。
     - 实测：promote take-01 后 `mix.wav` 的 sha1 从 `8268…` 变成 `15e9…`（= take-01）；
       remove take-02 后 `takes/` 只剩 take-01.wav，trace 尾部出现 `take promote` / `take remove`。
+28. **录音噪声诊断**（回答"是不是麦克风有电流声"，不靠猜）：
+    - `lib/audio-diag.js`：`diagnosePcm(samples, rate)` 是纯函数——峰值/RMS/直流偏置/削波样本数/
+      50·100·150·200·250Hz 的 Goertzel 幅度/4–10kHz 嘶声/10% 分位帧 RMS 当底噪，输出 `findings[{id, level, text}]`；
+    - `diagnoseFile(path)` 用 `decodePcm`（ffmpeg → f32le）读任意音频；
+    - `GET /music-hub/audio-diag?rel=uploads/xxx.wav`（只允许 uploads 下、拒绝 `..`）；
+    - 片段库每行「诊断」按钮 → 显示 `峰值/RMS/底噪/工频/嘶声/削波` + 结论行（is-error 红 / is-warn 琥珀 / is-ok 绿）；
+    - 判定阈值：削波比 > 0.1% → clip；工频 > -55 dB → hum；嘶声 > -75 dB → hiss；RMS < -40 dB → quiet；|DC| > 0.01 → dc；
+    - 单测 `tests/audio-diag.test.mjs` 用合成信号覆盖：纯 50Hz 判 hum、满幅方波判 clip、-46dB 正弦判 quiet、
+      300Hz 不误判工频、直流偏置被识别、空数据报错。
 
 ## 4. 已知丢失、待重建（按优先级）
 
